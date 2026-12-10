@@ -1,0 +1,17 @@
+{
+  "id": "./",
+  "name": "千古诗擂 · 七绝百强盲排",
+  "short_name": "千古诗擂",
+  "description": "不问姓名，只论诗心。匿名评选百首七绝。",
+  "lang": "zh-CN",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f4efe5",
+  "theme_color": "#285b51",
+  "icons": [
+    {"src":"./icons/icon-192.png","sizes":"192x192","type":"image/png","purpose":"any"},
+    {"src":"./icons/icon-512.png","sizes":"512x512","type":"image/png","purpose":"any"},
+    {"src":"./icons/icon-maskable.png","sizes":"512x512","type":"image/png","purpose":"maskable"}
+  ]
+}

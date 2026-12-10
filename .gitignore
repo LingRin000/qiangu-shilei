@@ -1,0 +1,9 @@
+/dist/
+/raw/chinese-poetry/
+/raw/prototype.html
+/raw/metadata/chinese-poetry-tree.json
+/raw/metadata/snowtraces-repo.json
+*.sqlite
+*-backup.json
+.env*
+node_modules/
