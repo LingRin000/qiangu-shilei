@@ -88,23 +88,34 @@
         <span id="save" class="save-badge" role="status"></span>
       </div>
       <div class="duel-tools">
+        <button id="openScroll" class="ghost sm" hidden>收卷看小笺</button>
         <button id="showInfo" class="ghost sm">查看作品信息</button>
         <button id="challenge" class="ghost sm">遗珠挑战</button>
         <button id="pause" class="ghost sm">暂停</button>
       </div>
+    </div>
+    <div id="scrollBarWrap" class="scroll-progress" hidden>
+      <span id="scrollText" class="muted">本卷第 1 卷 · 0 / 8 场</span>
+      <progress id="scrollBar" class="meter-bar" max="8" value="0"></progress>
     </div>
     <p id="duelEmpty" class="card" hidden>还没有可用的评选。去「开擂」新建，或在「档案」继续已有评选。</p>
     <div id="duelArea">
       <div id="challengeBanner" class="banner" hidden>遗珠挑战：这一局不计入正式 Elo，候选池不会自动改变。</div>
       <div class="duelgrid">
         <article class="poem-card">
-          <div class="card-head"><span class="side-seal">甲</span></div>
+          <div class="card-head">
+            <span class="side-seal">甲</span>
+            <button id="markA" class="ghost xs mark-btn" type="button">留待细读</button>
+          </div>
           <div id="poemA" class="verse" tabindex="0"></div>
           <p id="infoA" class="poem-info muted" hidden></p>
           <div class="card-foot"><button class="primary vote-btn" id="aWin">甲胜</button></div>
         </article>
         <article class="poem-card">
-          <div class="card-head"><span class="side-seal">乙</span></div>
+          <div class="card-head">
+            <span class="side-seal">乙</span>
+            <button id="markB" class="ghost xs mark-btn" type="button">留待细读</button>
+          </div>
           <div id="poemB" class="verse" tabindex="0"></div>
           <p id="infoB" class="poem-info muted" hidden></p>
           <div class="card-foot"><button class="primary vote-btn" id="bWin">乙胜</button></div>
@@ -117,15 +128,60 @@
       </div>
       <p class="muted pearl-bar" id="lastPearl"></p>
     </div>
+    <div id="scrollPanel" hidden>
+      <div class="card">
+        <div class="scroll-head">
+          <div>
+            <h2>《诗心小笺》 · 本卷收官</h2>
+            <p id="scrollSummary" class="muted"></p>
+          </div>
+          <div class="row compact-row">
+            <div class="scope-switch" role="group" aria-label="小笺统计范围">
+              <button id="scrollScopeProfile" type="button" class="ghost xs" aria-pressed="true">本档累计</button>
+              <button id="scrollScopeCurrent" type="button" class="ghost xs" aria-pressed="false">仅看本卷</button>
+            </div>
+            <button id="resumeDuel" class="primary">继续下一卷</button>
+            <button id="scrollPoster" class="ghost">保存小笺海报</button>
+          </div>
+        </div>
+        <div id="scrollInsight"></div>
+      </div>
+      <div class="card">
+        <div class="scroll-head">
+          <div>
+            <h2>本卷并排回读</h2>
+            <p class="muted">把刚才选过的两首诗重新摆在一起对照；落选之作亦可点击细读与批注。</p>
+          </div>
+          <button id="revealScroll" class="primary">揭晓并回读本卷</button>
+        </div>
+        <div id="scrollReview"></div>
+      </div>
+    </div>
   </section>
   <section id="rank" hidden>
+    <div class="card">
+      <div class="scroll-head">
+        <div>
+          <h2>《诗心小笺》 · 个人品味与相性</h2>
+          <p id="rankInsightSub" class="muted">统计异家／异体裁交锋表现，并基于多维意象匹配古人知音；样本较少时不轻下结论。</p>
+        </div>
+        <div class="row compact-row">
+          <div class="scope-switch" role="group" aria-label="个人榜小笺范围">
+            <button id="rankScopeCurrent" type="button" class="ghost xs" aria-pressed="true">当前档案</button>
+            <button id="rankScopeAll" type="button" class="ghost xs" aria-pressed="false">跨档案总览</button>
+          </div>
+          <button id="posterBtn" class="primary sm">保存《诗心小笺》海报</button>
+        </div>
+      </div>
+      <div id="insight"></div>
+    </div>
     <div class="card">
       <h2>个人排行榜</h2>
       <div class="row toolbar-row">
         <label>显示<select id="rankLimit"><option>10</option><option selected>50</option><option>100</option><option value="all">全部</option></select></label>
         <button id="csv" class="ghost">导出 CSV</button>
         <button id="md" class="ghost">导出 Markdown</button>
-        <button id="png" class="ghost">保存分享图</button>
+        <button id="png" class="ghost">保存榜单图</button>
       </div>
       <p id="rankSummary" class="muted"></p>
       <div class="tablewrap">
@@ -134,11 +190,6 @@
           <tbody id="ranking"></tbody>
         </table>
       </div>
-    </div>
-    <div class="card">
-      <h2>偏好统计</h2>
-      <p class="muted">按实际投票的胜作统计；未控制候选池和出场偏差，不能当成普遍偏好。</p>
-      <div id="insight"></div>
     </div>
     <div class="card">
       <h2>历史对战</h2>
@@ -150,12 +201,16 @@
   <section id="library" hidden>
     <div class="card">
       <h2>古诗词总库</h2>
-      <p class="muted">搜索当前开擂范围；选择作品可组成独立候选池。体裁和文本状态以条目标注为准。</p>
+      <p class="muted">搜索当前开擂范围；选择作品可组成独立候选池。也可直接查看精编赏析或写下你的私人批注。</p>
       <div class="row toolbar-row">
         <label class="grow">检索<input id="search" placeholder="作者、题目、词牌"></label>
         <button id="searchGo" class="primary">检索</button>
         <button id="usePicked" class="ghost">用勾选创建</button>
         <button id="expand" class="ghost">加入当前档案</button>
+      </div>
+      <div class="row compact-row">
+        <label class="inline-check"><input id="filterAnnotated" type="checkbox"> 仅看有赏析名篇</label>
+        <label class="inline-check"><input id="filterMarked" type="checkbox"> 仅看待细读／已批注</label>
       </div>
       <p id="searchState" class="muted" role="status" aria-live="polite"></p>
       <div id="works" aria-busy="false"></div>
@@ -169,6 +224,7 @@
       <div class="row">
         <button id="export" class="ghost">导出当前 JSON</button>
         <button id="exportAll" class="ghost">备份全部档案</button>
+        <button id="exportNotes" class="ghost">导出批注与书签</button>
         <button id="import" class="ghost">导入 JSON</button>
         <input id="file" type="file" accept=".json,application/json" hidden>
         <button id="exportAnon" class="ghost">导出匿名对战</button>
@@ -202,6 +258,28 @@
     </div>
   </section>
 </main>
+<dialog id="workModal" class="work-modal" aria-labelledby="modalTitle">
+  <div class="modal-head">
+    <div>
+      <h2 id="modalTitle"></h2>
+      <p id="modalMeta" class="muted"></p>
+    </div>
+    <div class="modal-actions">
+      <button id="modalBookmark" type="button" class="ghost sm">留待细读</button>
+      <button id="modalClose" type="button" class="ghost sm">关闭</button>
+    </div>
+  </div>
+  <div id="modalTags" class="tag-list"></div>
+  <div id="modalVerse" class="verse modal-verse"></div>
+  <div id="modalNoteSection" class="modal-note-box"></div>
+  <div class="modal-personal">
+    <label>我的批注与感受<textarea id="workNoteInput" rows="3" maxlength="500" placeholder="记一句读诗感受、句眼或偏爱理由（仅本机保存）…"></textarea></label>
+    <div class="row compact-row">
+      <button id="saveWorkNote" type="button" class="primary sm">保存批注</button>
+      <span id="workNoteStatus" class="muted" role="status"></span>
+    </div>
+  </div>
+</dialog>
 <script type="module" src="./app.mjs?v=__BUILD__"></script>
 </body>
 </html>

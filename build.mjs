@@ -20,7 +20,7 @@ for(const [i,s] of manifest.shards.entries()){
 manifest.lookupBuckets=buckets.length;
 for(const [i,b] of buckets.entries())await writeFile('dist/data/id-'+i+'.json',JSON.stringify(b));
 await writeFile('dist/data/manifest.json',JSON.stringify(manifest));
-const shell=['./index.html','./style.css?v='+build,'./app.mjs?v='+build,'./format.mjs','./engine.mjs','./store.mjs','./manifest.webmanifest','./icons/icon-192.png','./icons/icon-512.png','./icons/icon-maskable.png','./data/manifest.json','./data/presets.json','./data/legacy-map.json'];
+const shell=['./index.html','./style.css?v='+build,'./app.mjs?v='+build,'./format.mjs','./insight.mjs','./engine.mjs','./store.mjs','./manifest.webmanifest','./icons/icon-192.png','./icons/icon-512.png','./icons/icon-maskable.png','./data/manifest.json','./data/presets.json','./data/tags.json','./data/notes.json','./data/legacy-map.json'];
 for(const f of ['index.html','sw.js'])await writeFile('dist/'+f,(await readFile('dist/'+f,'utf8')).replaceAll('__BUILD__',build).replace('__SHELL_FILES__',JSON.stringify(shell)));
 await writeFile('dist/.nojekyll','');
 console.log('built '+build);

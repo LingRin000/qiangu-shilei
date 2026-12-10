@@ -10,6 +10,12 @@ import {
   formatVerse,
   selectTieredCandidates
 } from '../public/format.mjs';
+import {
+  SCROLL_SIZE,
+  analyzeProfile,
+  analyzeAllProfiles
+} from '../public/insight.mjs';
+import { createProfile, setPair, recordVote } from '../public/engine.mjs';
 
 test('formatVerse splits regular 5/7-char quatrains and regulated verse by clause without mid-clause breaks', () => {
   const qijue = formatVerse({
@@ -119,12 +125,17 @@ test('formatDuelMeta and formatProfileMeta avoid duplicate candidate counts', ()
 test('CSP and offline shell cache rules remain intact', () => {
   const html = readFileSync('public/index.html', 'utf8');
   const app = readFileSync('public/app.mjs', 'utf8');
+  const insight = readFileSync('public/insight.mjs', 'utf8');
   assert.doesNotMatch(html, /\sstyle\s*=/i);
   assert.doesNotMatch(html, /<style\b/i);
   assert.doesNotMatch(app, /\.style\./);
+  assert.doesNotMatch(insight, /\.style\./);
 
   const sw = readFileSync('dist/sw.js', 'utf8');
   assert.match(sw, /\.\/format\.mjs/);
+  assert.match(sw, /\.\/insight\.mjs/);
+  assert.match(sw, /\.\/data\/tags\.json/);
+  assert.match(sw, /\.\/data\/notes\.json/);
 });
 
 test('selectTieredCandidates fills strictly layer by layer and deduplicates', () => {
@@ -192,4 +203,117 @@ test('presets.json follows chuan_tianxia -> zhen_guo -> ming_zhou tiers with bro
   assert.ok(chenWorks.length >= 5);
   assert.ok(maoWorks.some(w => topTwoIds.has(w.id)));
   assert.ok(chenWorks.some(w => topTwoIds.has(w.id)));
+});
+
+test('tags.json and notes.json validate against catalog IDs and expected coverage', () => {
+  const manifest = JSON.parse(readFileSync('dist/data/manifest.json', 'utf8'));
+  const tags = JSON.parse(readFileSync('dist/data/tags.json', 'utf8'));
+  const notes = JSON.parse(readFileSync('dist/data/notes.json', 'utf8'));
+
+  const validIds = new Set();
+  for (const sh of manifest.shards) {
+    for (const w of JSON.parse(readFileSync('dist/' + sh.index, 'utf8'))) validIds.add(w.id);
+  }
+
+  assert.equal(tags.poetProfiles.length, 12);
+  const tagKeys = Object.keys(tags.workTags);
+  assert.ok(tagKeys.length >= 800);
+  for (const id of tagKeys) assert.ok(validIds.has(id), `invalid tag id: ${id}`);
+
+  const noteEntries = Object.entries(notes.notes);
+  assert.ok(noteEntries.length >= 50);
+  for (const [id, n] of noteEntries) {
+    assert.ok(validIds.has(id), `invalid note id: ${id}`);
+    assert.ok(typeof n.appreciation === 'string' && n.appreciation.length >= 30);
+    assert.ok(Array.isArray(n.gloss) && n.gloss.length >= 1);
+  }
+});
+
+test('insight.mjs computes denominator-aware preferences, streaks, scroll progress and soulmate', () => {
+  const w1 = { id: 'w1', author: '苏轼', era: '宋', genres: ['词'] };
+  const w2 = { id: 'w2', author: '柳永', era: '宋', genres: ['词'] };
+  const w3 = { id: 'w3', author: '李白', era: '唐', genres: ['七言绝句'] };
+  const w4 = { id: 'w4', author: '王维', era: '唐', genres: ['五言绝句'] };
+  const books = new Map([w1, w2, w3, w4].map(w => [w.id, w]));
+  const tagsData = {
+    workTags: {
+      w1: ['豪放壮阔', '旷达咏怀'],
+      w2: ['婉约情致', '羁旅思乡'],
+      w3: ['豪放壮阔'],
+      w4: ['山水田园']
+    },
+    poetProfiles: [
+      { author: '苏轼', title: '东坡居士', tagline: '旷达', tags: ['旷达咏怀', '豪放壮阔'], genres: ['词'] },
+      { author: '柳永', title: '柳屯田', tagline: '婉约', tags: ['婉约情致'], genres: ['词'] }
+    ]
+  };
+
+  let p = createProfile({ name: '测试卷', candidateIds: ['w1', 'w2', 'w3', 'w4'] });
+  const pairs = [
+    ['w1', 'w2', 'a'],
+    ['w1', 'w2', 'a'], // 重复对局不应重复计入异类分母
+    ['w1', 'w4', 'a'],
+    ['w3', 'w2', 'a'],
+    ['w3', 'w4', 'a'],
+    ['w2', 'w4', 'b'],
+    ['w1', 'w3', 'a'],
+    ['w4', 'w2', 'a']
+  ];
+  for (const [a, b, outcome] of pairs) {
+    p = recordVote(setPair(p, [a, b]), outcome);
+  }
+
+  const report = analyzeProfile(p, books, tagsData);
+  assert.equal(report.formalCount, 8);
+  assert.equal(report.scrollProgress, SCROLL_SIZE);
+  assert.equal(report.scrollReady, true);
+  assert.equal(report.scrollEvents.length, 8);
+
+  // w1 vs w2 在异类统计中只算 1 次（非 2 次），且纯宋词内战 w1 vs w2 不计入体裁“词”的对比
+  const sushi = report.authors.find(a => a.label === '苏轼');
+  assert.equal(sushi.total, 3); // vs w2, w4, w3
+  assert.equal(sushi.wins, 3);
+  const ciGenre = report.genres.find(g => g.label === '词');
+  assert.equal(ciGenre.total, 4); // (w1 vs w4), (w3 vs w2), (w2 vs w4), (w4 vs w2)
+
+  assert.equal(report.soulmate.ready, true);
+  assert.equal(report.soulmate.matches[0].author, '苏轼');
+  assert.ok(report.streaks.some(s => s.id === 'w1' && s.length >= 4));
+});
+
+test('analyzeProfile scroll scope slices current scroll and analyzeAllProfiles merges cross-profile data', () => {
+  const w1 = { id: 'w1', author: '苏轼', era: '宋', genres: ['词'] };
+  const w2 = { id: 'w2', author: '柳永', era: '宋', genres: ['词'] };
+  const w3 = { id: 'w3', author: '李白', era: '唐', genres: ['七言绝句'] };
+  const w4 = { id: 'w4', author: '王维', era: '唐', genres: ['五言绝句'] };
+  const books = new Map([w1, w2, w3, w4].map(w => [w.id, w]));
+  const tagsData = {
+    workTags: { w1: ['豪放壮阔'], w2: ['婉约情致'], w3: ['豪放壮阔'], w4: ['山水田园'] },
+    poetProfiles: [{ author: '苏轼', title: '东坡居士', tagline: '旷达', tags: ['豪放壮阔'], genres: ['词'] }]
+  };
+
+  let p1 = createProfile({ name: '档一', candidateIds: ['w1', 'w2', 'w3', 'w4'] });
+  const seq1 = [
+    ['w1', 'w2', 'a'], ['w1', 'w4', 'a'], ['w3', 'w2', 'a'], ['w3', 'w4', 'a'],
+    ['w2', 'w4', 'b'], ['w1', 'w3', 'a'], ['w4', 'w2', 'a'], ['w3', 'w1', 'b'],
+    ['w2', 'w3', 'a'], ['w4', 'w1', 'b'] // 第 2 卷前 2 场
+  ];
+  for (const [a, b, outcome] of seq1) p1 = recordVote(setPair(p1, [a, b]), outcome);
+
+  const scrollOnly = analyzeProfile(p1, books, tagsData, { scope: 'scroll' });
+  assert.equal(scrollOnly.scope, 'scroll');
+  assert.equal(scrollOnly.scrollNumber, 2);
+  assert.equal(scrollOnly.formalCount, 2);
+  assert.equal(scrollOnly.totalFormalCount, 10);
+  assert.equal(scrollOnly.scrollEvents.length, 2);
+
+  let p2 = createProfile({ name: '档二', candidateIds: ['w1', 'w3'] });
+  p2 = recordVote(setPair(p2, ['w1', 'w3']), 'a');
+
+  const merged = analyzeAllProfiles([p1, p2], books, tagsData);
+  assert.equal(merged.scope, 'all');
+  assert.equal(merged.profileCount, 2);
+  assert.equal(merged.formalCount, 11);
+  assert.ok(merged.topWorks.length >= 2);
+  assert.equal(merged.soulmate.ready, true);
 });
