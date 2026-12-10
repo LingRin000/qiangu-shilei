@@ -503,6 +503,49 @@ progress.meter-bar::-moz-progress-bar {
   border-top: 1px solid var(--line-soft);
 }
 
+.active-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .45rem;
+  margin: .35rem 0 .8rem;
+  padding: .45rem .65rem;
+  border-radius: 10px;
+  background: var(--surface-sub);
+  border: 1px dashed var(--line);
+  font-size: .86rem;
+}
+
+.active-filters-label {
+  color: var(--muted);
+  margin-right: .15rem;
+}
+
+.filter-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: .3rem;
+  padding: .2rem .55rem;
+  min-height: 28px;
+  font-size: .82rem;
+  border-radius: 999px;
+  background: var(--shade);
+  border: 1px solid var(--green);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.filter-chip:hover {
+  background: var(--surface);
+}
+
+.filter-clear {
+  margin-left: auto;
+  font-size: .82rem;
+  min-height: 28px;
+  padding: .2rem .55rem;
+}
+
 .setup-hint {
   margin: .4rem 0 .85rem;
   font-size: .88rem;

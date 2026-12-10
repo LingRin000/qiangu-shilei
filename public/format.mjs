@@ -38,6 +38,13 @@ export function formatProfileMeta(profile, eventCount = 0) {
   return hasCount ? `${eventCount} 场记录` : `${n} 首 · ${eventCount} 场记录`;
 }
 
+export function formatDefaultProfileName(filter = {}, count = 0, picked = false) {
+  const suffix = count > 0 ? ` · ${count} 首` : '';
+  if (picked) return `自选作品${suffix}`;
+  const parts = [filter.era, filter.genre, filter.author, filter.meter, filter.theme].filter(Boolean);
+  return `${parts.length ? parts.join(' · ') : '跨体裁'}${suffix}`;
+}
+
 export function selectTieredCandidates(tierLists = [], fallbackPool = [], limit = Infinity, shuffle = xs => xs.slice()) {
   const out = [];
   const seen = new Set();
@@ -59,6 +66,48 @@ export function selectTieredCandidates(tierLists = [], fallbackPool = [], limit 
       if (push(id)) break;
     }
   }
+  return out;
+}
+
+export function selectBalancedCandidates(tierPools = [], fallbackPool = [], limit = Infinity, options = {}) {
+  const shuffle = typeof options.shuffle === 'function' ? options.shuffle : (xs => xs.slice());
+  const maxPerAuthor = Number.isFinite(options.maxPerAuthor) && options.maxPerAuthor > 0 ? options.maxPerAuthor : Infinity;
+  const authorOf = typeof options.authorOf === 'function' ? options.authorOf : (item => (typeof item === 'string' ? '' : String(item?.author ?? '').trim()));
+  const idOf = item => (typeof item === 'string' ? item : item?.id);
+
+  const out = [];
+  const seen = new Set();
+  const authorCounts = new Map();
+
+  const tryPush = (item, enforceCap) => {
+    const id = idOf(item);
+    if (out.length >= limit || !id || seen.has(id)) return false;
+    const author = authorOf(item);
+    if (enforceCap && author && (authorCounts.get(author) ?? 0) >= maxPerAuthor) return false;
+    seen.add(id);
+    out.push(id);
+    if (author) authorCounts.set(author, (authorCounts.get(author) ?? 0) + 1);
+    return out.length >= limit;
+  };
+
+  const fillPool = pool => {
+    if (out.length >= limit || !Array.isArray(pool) || !pool.length) return;
+    const ordered = shuffle(pool);
+    if (Number.isFinite(maxPerAuthor)) {
+      for (const item of ordered) {
+        if (tryPush(item, true)) return;
+      }
+    }
+    for (const item of ordered) {
+      if (tryPush(item, false)) return;
+    }
+  };
+
+  for (const layer of tierPools) {
+    if (out.length >= limit) break;
+    fillPool(layer);
+  }
+  if (out.length < limit) fillPool(fallbackPool);
   return out;
 }
 

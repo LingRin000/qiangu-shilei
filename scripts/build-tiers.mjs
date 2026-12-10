@@ -6,10 +6,6 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const DATA_DIR = join(ROOT, 'public', 'data');
 
 const manifest = JSON.parse(readFileSync(join(DATA_DIR, 'manifest.json'), 'utf8'));
-const oldPresets = JSON.parse(readFileSync(join(DATA_DIR, 'presets.json'), 'utf8'));
-
-const oldTang300 = new Set(oldPresets.strata?.find(s => s.id === 'tang300')?.ids ?? []);
-const oldSong300 = new Set(oldPresets.strata?.find(s => s.id === 'song300')?.ids ?? []);
 
 const allWorks = [];
 for (const s of manifest.shards) {
@@ -18,6 +14,9 @@ for (const s of manifest.shards) {
 }
 
 const byId = new Map(allWorks.map(w => [w.id, w]));
+const sourceName = w => (typeof w?.source === 'string' ? w.source : (w?.source?.name ?? ''));
+const isTang300 = w => sourceName(w) === '《唐诗三百首》数字层';
+const isSong300 = w => sourceName(w) === '《宋词三百首》数字层';
 
 const SOURCE_PRIORITY = new Map([
   ['原型百首七绝（没有逐篇底本）', 10],
@@ -36,10 +35,10 @@ const SOURCE_PRIORITY = new Map([
 ]);
 
 function sourceScore(w) {
-  const name = typeof w.source === 'string' ? w.source : (w.source?.name ?? '');
+  const name = sourceName(w);
   let score = SOURCE_PRIORITY.get(name) ?? 2;
-  if (oldTang300.has(w.id) || oldSong300.has(w.id)) score += 3;
   if (w.status === '已核格律') score += 1;
+  if (/^(相和歌辞|杂曲歌辞|杂歌谣辞|鼓吹曲辞|横吹曲辞|琴曲歌辞)/.test(String(w.title ?? ''))) score -= 2;
   return score;
 }
 
@@ -210,7 +209,6 @@ const CHUAN_TIANXIA_ANCHORS = [
   ['韩愈', '天街小雨润如酥', ['七言绝句']],
   ['元稹', '曾经沧海难为水', ['七言绝句']],
   ['李益', '回乐峰前沙似雪', ['七言绝句']],
-  ['张志和', '西塞山前白鹭飞', ['七言绝句']],
   ['苏轼', '横看成岭侧成峰', ['七言绝句']],
   ['苏轼', '水光潋滟晴方好', ['七言绝句']],
   ['苏轼', '竹外桃花三两枝', ['七言绝句']],
@@ -226,17 +224,46 @@ const CHUAN_TIANXIA_ANCHORS = [
   ['林升', '山外青山楼外楼', ['七言绝句']],
   ['叶绍翁', '应怜屐齿印苍苔', ['七言绝句']],
   ['韩翃', '春城无处不飞花', ['七言绝句']],
-  ['唐珙', '西风吹老洞庭波', ['七言绝句']],
   ['王建', '中庭地白树栖鸦', ['七言绝句']],
-  ['张泌', '多情自古空余恨', ['七言绝句']],
-  ['王安石', '墙角数枝梅', ['五言绝句']],
   ['韦庄', '江雨霏霏江草齐', ['七言绝句']],
+  ['岑参', '故园东望路漫漫', ['七言绝句']],
+  ['张籍', '洛阳城里见秋风', ['七言绝句']],
+  ['杜甫', '黄四娘家花满蹊', ['七言绝句']],
+  ['李白', '相看两不厌', ['五言绝句']],
+  ['李白', '渡荆门送别'],
+  ['李白', '桃花潭水深千尺', ['七言绝句']],
+  ['王昌龄', '琵琶起舞换新声', ['七言绝句']],
+  ['高骈', '绿树阴浓夏日长', ['七言绝句']],
+  ['胡令能', '小儿垂钓', ['七言绝句']],
+  ['贺知章', '离别家乡岁月多', ['七言绝句']],
+  ['刘方平', '今夜偏知春气暖', ['七言绝句']],
+  ['苏轼', '黑云翻墨未遮山', ['七言绝句']],
+  ['苏轼', '春宵一刻值千金', ['七言绝句']],
+  ['苏轼', '荷尽已无擎雨盖', ['七言绝句']],
+  ['陆游', '夜阑卧听风吹雨', ['七言绝句']],
+  ['杨万里', '篱落疏疏一径深', ['七言绝句']],
+  ['范成大', '梅子金黄杏子肥', ['七言绝句']],
+  ['范成大', '昼出耘田夜绩麻', ['七言绝句']],
+  ['朱熹', '胜日寻芳泗水滨', ['七言绝句']],
+  ['欧阳修', '百啭千声随意移', ['七言绝句']],
+  ['翁卷', '绿遍山原白满川', ['七言绝句']],
+  ['雷震', '草满池塘水满陂', ['七言绝句']],
+  ['卢梅坡', '梅雪争春未肯降', ['七言绝句']],
+  ['杜耒', '寒夜客来茶当酒', ['七言绝句']],
+  ['赵师秀', '黄梅时节家家雨', ['七言绝句']],
+  ['曾几', '梅子黄时日日晴', ['七言绝句']],
+  ['秦观', '一夕轻雷落万丝', ['七言绝句']],
+  ['于谦', '千锤万凿出深山', ['七言绝句']],
+  ['郑燮', '咬定青山不放松', ['七言绝句']],
+  ['王冕', '我家洗砚池头树', ['七言绝句']],
+  ['龚自珍', '浩荡离愁白日斜', ['七言绝句']],
+  ['张志和', '西塞山前白鹭飞', ['词']],
 
   // ===== 五言绝句 =====
   ['李白', '疑是地上霜', ['五言绝句']],
   ['李白', '众鸟高飞尽', ['五言绝句']],
   ['李白', '美人卷珠帘', ['五言绝句']],
-  ['李白', '玉阶生白露'],
+  ['李白', '玉阶生白露', ['五言绝句']],
   ['孟浩然', '春眠不觉晓', ['五言绝句']],
   ['孟浩然', '移舟泊烟渚', ['五言绝句']],
   ['王之涣', '白日依山尽', ['五言绝句']],
@@ -245,23 +272,31 @@ const CHUAN_TIANXIA_ANCHORS = [
   ['王维', '独坐幽篁里', ['五言绝句']],
   ['王维', '君自故乡来', ['五言绝句']],
   ['王维', '山中相送罢', ['五言绝句']],
+  ['王维', '人闲桂花落', ['五言绝句']],
+  ['王维', '木末芙蓉花', ['五言绝句']],
+  ['白居易', '小娃撑小艇', ['五言绝句']],
+  ['李绅', '春种一粒粟', ['五言绝句']],
   ['柳宗元', '千山鸟飞绝', ['五言绝句']],
   ['杜甫', '功盖三分国', ['五言绝句']],
   ['杜甫', '迟日江山丽', ['五言绝句']],
   ['白居易', '问刘十九', ['五言绝句']],
-  ['', '月黑雁飞高'],
-  ['卢纶', '林暗草惊风'],
+  ['卢纶', '月黑鴈飞高', ['五言绝句']],
+  ['卢纶', '林暗草惊风', ['五言绝句']],
   ['贾岛', '松下问童子', ['五言绝句']],
   ['刘长卿', '日暮苍山远', ['五言绝句']],
   ['刘长卿', '苍苍竹林寺', ['五言绝句']],
-  ['', '岭外音书断', ['五言绝句']],
+  ['韦应物', '怀君属秋夜', ['五言绝句']],
+  ['祖咏', '终南阴岭秀', ['五言绝句']],
+  ['王建', '寥落古行宫', ['五言绝句']],
+  ['宋之问', '岭外音书断', ['五言绝句']],
   ['金昌绪', '打起黄莺儿', ['五言绝句']],
   ['王建', '三日入厨下', ['五言绝句']],
   ['李商隐', '向晚意不适', ['五言绝句']],
-  ['西鄙人', '北斗七星高', ['五言绝句']],
-  ['王勃', '江亭夜月送别', ['五言绝句']],
-  ['崔颢', '君家何处住'],
-  ['韦应物', '去年花里逢君别'],
+  ['王安石', '墙角数枝梅', ['五言绝句']],
+  ['范仲淹', '江上往来人', ['五言绝句']],
+  ['张俞', '昨日入城市', ['五言绝句']],
+  ['邵雍', '一去二三里', ['五言绝句']],
+  ['梅尧臣', '陶尽门前土', ['五言绝句']],
 
   // ===== 七言律诗 =====
   ['杜甫', '风急天高', ['七言律诗']],
@@ -285,7 +320,6 @@ const CHUAN_TIANXIA_ANCHORS = [
   ['刘禹锡', '王濬楼船下益州', ['七言律诗']],
   ['王维', '积雨空林烟火迟', ['七言律诗']],
   ['王维', '绛帻鸡人送晓筹', ['七言律诗']],
-  ['王维', '万壑树参天'],
   ['岑参', '鸡鸣紫陌曙光寒', ['七言律诗']],
   ['白居易', '孤山寺北贾亭西', ['七言律诗']],
   ['元稹', '谢公最小偏怜女', ['七言律诗']],
@@ -295,6 +329,11 @@ const CHUAN_TIANXIA_ANCHORS = [
   ['温庭筠', '苏武魂销汉使前', ['七言律诗']],
   ['杜牧', '六朝文物草连空', ['七言律诗']],
   ['陆游', '早岁那知世事艰', ['七言律诗']],
+  ['陆游', '莫笑农家腊酒浑', ['七言律诗']],
+  ['陆游', '世味年来薄似纱', ['七言律诗']],
+  ['苏轼', '人生到处知何似', ['七言律诗']],
+  ['黄庭坚', '痴儿了却公家事', ['七言律诗']],
+  ['林逋', '众芳摇落独暄妍', ['七言律诗']],
 
   // ===== 五言律诗 =====
   ['王勃', '城阙辅三秦', ['五言律诗']],
@@ -311,6 +350,7 @@ const CHUAN_TIANXIA_ANCHORS = [
   ['王维', '中岁颇好道', ['五言律诗']],
   ['王维', '楚塞三湘接', ['五言律诗']],
   ['王维', '太乙近天都', ['五言律诗']],
+  ['王维', '万壑树参天', ['五言律诗']],
   ['孟浩然', '八月湖水平', ['五言律诗']],
   ['孟浩然', '故人具鸡黍', ['五言律诗']],
   ['孟浩然', '北阙休上书', ['五言律诗']],
@@ -327,7 +367,8 @@ const CHUAN_TIANXIA_ANCHORS = [
   ['陈子昂', '故乡杳无际', ['五言律诗']],
   ['李商隐', '本以高难饱', ['五言律诗']],
   ['李商隐', '高阁客竟去', ['五言律诗']],
-  ['马戴', '猿鸟各相依', ['五言律诗']],
+  ['马戴', '露气寒光集', ['五言律诗']],
+  ['马戴', '灞原风雨定', ['五言律诗']],
   ['刘长卿', '乡心新岁切', ['五言律诗']],
 
   // ===== 古诗 / 乐府 / 歌行 / 曹操 / 其他经典 =====
@@ -462,20 +503,21 @@ for (const [author, needle, genres] of CHUAN_TIANXIA_ANCHORS) {
   if (claim(best)) chuanIds.push(best.id);
 }
 
-// 2) 构建「镇国」
+// 注意：不要再把生僻《唐诗三百首》之外的冷门五言/七言乐府塞入「传天下」，
+// 也不要将唐珙《西风吹老洞庭波》或冷门赠答强行拔入「传天下」，统一留待镇国。
+// 2) 构建「镇国」（仅限选本、扩展精选与主流词家代表作，不塞《全唐诗》杂批生僻作品）
 const zhenIds = [];
 
 // 2a. 原型百首七绝其余作品
 for (const w of allWorks) {
-  if (w.source?.name === '原型百首七绝（没有逐篇底本）' || w.id.startsWith('legacy-qijue-')) {
+  if (sourceName(w) === '原型百首七绝（没有逐篇底本）' || w.id.startsWith('legacy-qijue-')) {
     if (claim(w)) zhenIds.push(w.id);
   }
 }
 
-// 2b. 《唐诗三百首》其余作品
-for (const id of oldTang300) {
-  const w = byId.get(id);
-  if (claim(w)) zhenIds.push(w.id);
+// 2b. 《唐诗三百首》其余全部作品（以权威 source 判定，幂等）
+for (const w of allWorks) {
+  if (isTang300(w) && claim(w)) zhenIds.push(w.id);
 }
 
 // 2c. 《宋词三百首》中的主流名家其余词作（保留吴文英/史达祖/王沂孙/张炎等雅词主体在鸣州）
@@ -486,16 +528,15 @@ const SONG_MAINSTREAM_AUTHORS = new Set([
   '张元干', '纳兰性德', '王安石', '张志和', '李之仪', '黄庭坚', '苏辙',
   '吕本中', '朱淑真', '魏夫人', '文天祥', '姜特立'
 ]);
-for (const id of oldSong300) {
-  const w = byId.get(id);
-  if (w && SONG_MAINSTREAM_AUTHORS.has(w.author) && claim(w)) {
+for (const w of allWorks) {
+  if (isSong300(w) && SONG_MAINSTREAM_AUTHORS.has(w.author) && claim(w)) {
     zhenIds.push(w.id);
   }
 }
 
 // 2d. 《南唐二主词》《曹操诗集》与扩展精选其余作品
 for (const w of allWorks) {
-  const src = w.source?.name ?? w.source ?? '';
+  const src = sourceName(w);
   if ((src === '《南唐二主词》数字层' || src === '《曹操诗集》数字层' || src === '扩展精选·历代及近现代传世名篇') && claim(w)) {
     zhenIds.push(w.id);
   }
@@ -521,7 +562,7 @@ for (const [author, quota] of ZHEN_CI_AUTHORS) {
   }
 }
 
-// 2f. 诗经国风经典（前 45 首）与楚辞九歌九章名篇
+// 2f. 诗经国风经典（前 35 首）与楚辞九歌九章名篇
 let shijingAdded = 0;
 for (const w of allWorks) {
   if (w.genres?.includes('诗经') && shijingAdded < 35 && claim(w)) {
@@ -535,36 +576,15 @@ for (const w of allWorks) {
   }
 }
 
-// 2g. 补充唐宋一流诗家在五七言绝律中的代表作品（按体裁配额，防止单人体裁过多挤占名额）
-const ZHEN_SHI_AUTHORS = [
-  '李白', '杜甫', '王维', '白居易', '李商隐', '杜牧', '刘禹锡', '王昌龄',
-  '孟浩然', '岑参', '高适', '韩愈', '柳宗元', '韦应物', '李贺', '王勃',
-  '张九龄', '刘长卿', '温庭筠', '元稹', '卢纶', '李益', '张籍', '许浑',
-  '苏轼', '王安石', '陆游', '杨万里'
-];
-for (const [genre, perAuthorQuota] of [['七言律诗', 12], ['五言绝句', 8], ['七言绝句', 8], ['五言律诗', 10]]) {
-  for (const author of ZHEN_SHI_AUTHORS) {
-    let added = 0;
-    const pool = allWorks
-      .filter(w => w.author === author && w.genres?.includes(genre))
-      .sort((a, b) => sourceScore(b) - sourceScore(a) || a.id.localeCompare(b.id));
-    for (const w of pool) {
-      if (added >= perAuthorQuota) break;
-      if (claim(w)) { zhenIds.push(w.id); added++; }
-    }
-  }
-}
-
-// 3) 构建「鸣州」
+// 3) 构建「鸣州」（雅词、花间、纳兰与唐宋名家代表作品，标题中重杂曲/相和乐府降权）
 const mingIds = [];
 
 // 3a. 《宋词三百首》其余全部、《花间集》其余全部、纳兰其余全部、《诗经》《楚辞》其余全部
-for (const id of oldSong300) {
-  const w = byId.get(id);
-  if (claim(w)) mingIds.push(w.id);
+for (const w of allWorks) {
+  if (isSong300(w) && claim(w)) mingIds.push(w.id);
 }
 for (const w of allWorks) {
-  const src = w.source?.name ?? w.source ?? '';
+  const src = sourceName(w);
   if (
     (src === '《花间集》数字层' ||
       src === '纳兰性德词作数字层' ||
@@ -576,7 +596,7 @@ for (const w of allWorks) {
   }
 }
 
-// 3b. 一线与著名诗/词人其余主要作品（设单人上限以控制 presets.json 体积且保留多样本）
+// 3b. 一线与著名诗/词人其余主要作品（按体裁控制单人上限，避免生僻编号乐府占满前排）
 const MING_FAMOUS_AUTHORS = [
   '李白', '杜甫', '王维', '白居易', '李商隐', '杜牧', '刘禹锡', '王昌龄',
   '孟浩然', '岑参', '高适', '韩愈', '柳宗元', '韦应物', '李贺', '王勃',
@@ -586,14 +606,17 @@ const MING_FAMOUS_AUTHORS = [
   '周邦彦', '姜夔', '吴文英', '贺铸', '张先', '张炎', '史达祖', '王沂孙',
   '陆游', '蒋捷', '朱敦儒', '陈亮', '刘克庄', '张孝祥', '黄庭坚', '范仲淹'
 ];
-for (const author of MING_FAMOUS_AUTHORS) {
-  let count = 0;
-  const pool = allWorks
-    .filter(w => w.author === author)
-    .sort((a, b) => sourceScore(b) - sourceScore(a) || a.id.localeCompare(b.id));
-  for (const w of pool) {
-    if (count >= 45) break;
-    if (claim(w)) { mingIds.push(w.id); count++; }
+for (const genre of ['五言绝句', '七言绝句', '五言律诗', '七言律诗', '词']) {
+  const perAuthorLimit = genre === '词' ? 35 : 10;
+  for (const author of MING_FAMOUS_AUTHORS) {
+    let count = 0;
+    const pool = allWorks
+      .filter(w => w.author === author && w.genres?.includes(genre))
+      .sort((a, b) => sourceScore(b) - sourceScore(a) || a.id.localeCompare(b.id));
+    for (const w of pool) {
+      if (count >= perAuthorLimit) break;
+      if (claim(w)) { mingIds.push(w.id); count++; }
+    }
   }
 }
 

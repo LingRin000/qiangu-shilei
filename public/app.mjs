@@ -15,7 +15,7 @@ const QUICK_PRESETS = {
 
 let manifest, legacyMap = [], presets = [], tagsData = null, notesMap = new Map(), workNotes = new Map(), allProfilesCache = [];
 let active = null, busy = false, exposed = false, scrollMode = false, scrollRevealed = false, scrollScope = 'profile', rankInsightScope = 'current', modalWorkId = null;
-let list = [], limit = 24, historyLimit = 24, seed = Date.now() >>> 0, pendingPearl = null, installPrompt, registration;
+let list = [], limit = 24, historyLimit = 24, seed = Date.now() >>> 0, pendingSharedSeed = null, pendingPearl = null, installPrompt, registration;
 let searchSeq = 0, searching = false, searchError = '', searchRan = false;
 
 const el = (tag, content, cls) => {
@@ -42,15 +42,47 @@ const clean = s => String(s ?? '').trim().normalize('NFC').toLowerCase();
 const matches = (pattern, value) => !pattern || clean(value).includes(clean(pattern));
 const idsOf = x => Array.isArray(x) ? x.filter(v => typeof v === 'string' && v.length <= 160).slice(0, 500) : [];
 
-const scopes = () => {
-  const f = filters();
-  return manifest.shards.filter(s => (!f.genre || !s.genres?.length || s.genres.includes(f.genre)) && (!f.era || !s.eras?.length || s.eras.includes(f.era)));
-};
+const scopes = (f = filters()) => manifest.shards.filter(s => (!f.genre || !s.genres?.length || s.genres.includes(f.genre)) && (!f.era || !s.eras?.length || s.eras.includes(f.era)));
 function rawFilters() {
   return { genre: $('genre').value === ALL ? '' : $('genre').value, era: $('era').value === ALL ? '' : $('era').value, author: $('author').value.trim(), theme: $('theme').value.trim(), meter: $('meter').value.trim() };
 }
 function filters() { return F.effectiveFilters(rawFilters()); }
-function syncMeterVisibility() { $('meterLabel').hidden = !F.meterApplies($('genre').value); }
+function syncMeterVisibility() {
+  const applies = F.meterApplies($('genre').value);
+  $('meterLabel').hidden = !applies;
+  if (!applies && $('meter').value) $('meter').value = '';
+}
+function renderActiveFilters() {
+  const bar = $('activeFilterBar');
+  if (!bar) return;
+  const f = filters();
+  const chips = [
+    ['era', '朝代', f.era],
+    ['author', '诗人', f.author],
+    ['theme', '题材', f.theme],
+    ['meter', '词牌', f.meter]
+  ].filter(([, , v]) => Boolean(v));
+  bar.replaceChildren();
+  bar.hidden = !chips.length;
+  if (!chips.length) return;
+  bar.append(el('span', '附加筛选已生效：', 'active-filters-label'));
+  for (const [key, label, val] of chips) {
+    const chip = el('button', `${label}：${val} ×`, 'filter-chip');
+    chip.type = 'button';
+    chip.onclick = () => {
+      $(key).value = key === 'era' ? ALL : '';
+      renderActiveFilters();
+    };
+    bar.append(chip);
+  }
+  const clearAll = el('button', '清空附加条件', 'ghost xs filter-clear');
+  clearAll.type = 'button';
+  clearAll.onclick = () => {
+    $('era').value = ALL; $('author').value = ''; $('theme').value = ''; $('meter').value = '';
+    renderActiveFilters();
+  };
+  bar.append(clearAll);
+}
 const includes = (f, w) => (!f.genre || w.genres?.includes(f.genre)) && (!f.era || f.era === w.era) && matches(f.author, w.author) && matches(f.theme, w.themes?.join('、')) && matches(f.meter, w.meter);
 
 function datURL(s) {
@@ -98,8 +130,8 @@ async function getMeta(ss, f, minimum = Infinity) {
   return out;
 }
 function validSize() { return $('size').value === 'all' ? Infinity : $('size').value === 'custom' ? Math.max(2, Math.min(10000, Number($('customSize').value) || 2)) : Number($('size').value); }
-function seeded(a) {
-  let n = seed >>> 0 || 1; const out = a.slice();
+function seeded(a, customSeed = seed) {
+  let n = customSeed >>> 0 || 1; const out = a.slice();
   for (let i = out.length - 1; i > 0; i--) { n = (Math.imul(n, 1664525) + 1013904223) >>> 0; const j = Math.floor(n / 4294967296 * (i + 1)); [out[i], out[j]] = [out[j], out[i]]; }
   return out;
 }
@@ -619,14 +651,19 @@ function readShared() {
   try {
     const raw = location.hash.slice(7); if (raw.length > 120000) throw Error();
     const x = JSON.parse(decodeURIComponent(raw)); if (x.v !== 1) throw Error();
+    for (const k of ['genre', 'era']) $(k).value = ALL;
+    for (const k of ['author', 'theme', 'meter', 'profileName']) $(k).value = '';
+    $('selection').value = 'pool'; $('size').value = '100'; $('customLabel').hidden = true;
+    PICKED.clear();
     for (const k of ['genre', 'era', 'author', 'theme', 'meter']) if (typeof x.f?.[k] === 'string' && x.f[k].length <= 100) $(k).value = x.f[k] || (['genre', 'era'].includes(k) ? ALL : '');
     if ([...$('size').options].some(o => o.value === x.size)) $('size').value = x.size;
     if (Number.isSafeInteger(x.custom) && x.custom >= 2) $('customSize').value = x.custom;
-    if (Number.isSafeInteger(x.seed)) seed = x.seed >>> 0;
+    if (Number.isSafeInteger(x.seed)) { seed = x.seed >>> 0; pendingSharedSeed = seed; }
     for (const id of idsOf(x.ids)) PICKED.add(id);
     if (PICKED.size) $('selection').value = 'picked';
     $('customLabel').hidden = $('size').value !== 'custom';
     syncMeterVisibility();
+    renderActiveFilters();
     $('moreFilters').open = F.hasAdvancedFilters(filters());
     say('已载入分享设置，确认后可创建新的本地评选。');
   } catch { say('分享设置无法读取。'); }
@@ -706,64 +743,122 @@ async function dumpRank(kind) {
   else download('# ' + title + '\n\n' + [header, header.map(() => '---'), ...values].map(r => '| ' + r.map(x => String(x).replaceAll('|', '\\|')).join(' | ') + ' |').join('\n'), '千古诗擂-个人榜.md', 'text/markdown;charset=utf-8');
 }
 
-async function createProfile(presetName = '') {
+async function createProfile(presetSpec = null) {
   if (!manifest) throw Error('题库尚未就绪。');
   const button = $('create'), presetButtons = [...document.querySelectorAll('.preset-card')];
   button.disabled = true; presetButtons.forEach(b => b.disabled = true);
   try {
-    const f = filters(), picked = $('selection').value === 'picked';
+    const spec = presetSpec && typeof presetSpec === 'object' ? presetSpec : null;
+    const presetTitle = typeof presetSpec === 'string' ? presetSpec : (spec?.name ?? '');
+    const picked = spec ? Boolean(spec.picked) : ($('selection').value === 'picked');
+    const f = picked ? {} : F.effectiveFilters(spec?.filter ?? filters());
+    const howMany = spec ? spec.size : validSize();
+    const snapName = presetTitle || $('profileName').value.trim();
+    const runSeed = spec
+      ? ((Date.now() ^ (Math.random() * 0x100000000)) >>> 0) || 1
+      : (pendingSharedSeed ?? (((Date.now() ^ (Math.random() * 0x100000000)) >>> 0) || 1));
+    if (!spec) pendingSharedSeed = null;
+    const shuffleRun = xs => seeded(xs, runSeed);
+
     let candidates;
     if (picked) {
-      const checked = await Promise.all([...PICKED].map(async id => { try { return Number.isInteger((await bucketMap(bucket(id)))[id]) ? id : null; } catch { return null; } }));
+      const checked = await Promise.all([...PICKED].map(async id => {
+        const idx = (await bucketMap(bucket(id)))[id];
+        return Number.isInteger(idx) ? id : null;
+      }));
       candidates = checked.filter(Boolean);
     } else {
-      const howMany = validSize();
-      const allowed = new Set(scopes().map(s => s.path));
-      const prioritized = [], seen = new Set();
+      if (Number.isFinite(howMany) && !presets.length) {
+        throw Error('题库分层索引尚未就绪，请联网刷新后重试。');
+      }
+      const matchedScopes = scopes(f);
+      const allowed = new Set(matchedScopes.map(s => s.path));
+      const tierPools = [];
+      const seen = new Set();
+      let collectedCount = 0;
+
       if (Number.isFinite(howMany) && presets.length) {
         for (const layer of presets) {
-          if (prioritized.length >= howMany) break;
+          if (collectedCount >= howMany) break;
           const ids = (layer?.ids ?? []).filter(id => id && !seen.has(id));
-          if (!ids.length) continue;
-          const grouped = new Map();
-          for (const id of ids) { const b = bucket(id); if (!grouped.has(b)) grouped.set(b, []); grouped.get(b).push(id); }
-          const layerMap = new Map();
-          await Promise.allSettled([...grouped].map(async ([b, bids]) => {
-            const map = await bucketMap(b);
-            for (const id of bids) if (allowed.has(manifest.shards[map[id]]?.path)) layerMap.set(id, manifest.shards[map[id]]);
-          }));
-          for (const id of seeded([...layerMap.keys()])) {
-            if (prioritized.length >= howMany) break;
-            if (seen.has(id)) continue;
-            const meta = (await metadata(layerMap.get(id))).find(w => w.id === id);
-            if (meta && includes(f, meta)) { seen.add(id); prioritized.push(id); }
+          if (!ids.length) { tierPools.push([]); continue; }
+
+          const usedBuckets = [...new Set(ids.map(bucket))];
+          const bucketMaps = new Map(await Promise.all(usedBuckets.map(async b => [b, await bucketMap(b)])));
+
+          const entries = [];
+          const shardSet = new Set();
+          for (const id of ids) {
+            const shardIdx = bucketMaps.get(bucket(id))?.[id];
+            const sh = Number.isInteger(shardIdx) ? manifest.shards[shardIdx] : null;
+            if (sh && allowed.has(sh.path)) {
+              entries.push(id);
+              shardSet.add(sh);
+            }
           }
+          const shardsToLoad = [...shardSet];
+          for (let i = 0; i < shardsToLoad.length; i += 6) {
+            await Promise.all(shardsToLoad.slice(i, i + 6).map(metadata));
+          }
+          const layerPool = [];
+          for (const id of entries) {
+            if (seen.has(id)) continue;
+            const meta = METADATA.get(id);
+            if (meta && includes(f, meta)) {
+              seen.add(id);
+              layerPool.push({ id, author: meta.author });
+            }
+          }
+          tierPools.push(layerPool);
+          collectedCount += layerPool.length;
         }
       }
-      candidates = prioritized.slice();
-      if (candidates.length < howMany) {
-        const remaining = howMany - candidates.length, pool = await getMeta(seeded(scopes()), f, remaining === Infinity ? Infinity : remaining + candidates.length);
-        const fallback = seeded(pool).map(w => w.id).filter(id => !seen.has(id));
-        candidates = F.selectTieredCandidates([candidates], fallback, howMany, xs => xs);
+
+      let fallbackPool = [];
+      if (collectedCount < howMany) {
+        const allScopes = matchedScopes.length <= 36;
+        const scanScopes = allScopes ? matchedScopes : shuffleRun(matchedScopes);
+        const minNeeded = allScopes || !Number.isFinite(howMany)
+          ? Infinity
+          : Math.max(howMany * 3, (howMany - collectedCount) + collectedCount);
+        const pool = await getMeta(scanScopes, f, minNeeded);
+        fallbackPool = pool
+          .filter(w => !seen.has(w.id))
+          .map(w => ({ id: w.id, author: w.author }));
       }
+
+      const maxPerAuthor = f.author || !Number.isFinite(howMany)
+        ? Infinity
+        : howMany <= 50
+          ? 6
+          : howMany <= 100
+            ? 10
+            : Math.max(10, Math.ceil(howMany * 0.12));
+
+      candidates = F.selectBalancedCandidates(tierPools, fallbackPool, howMany, {
+        shuffle: shuffleRun,
+        maxPerAuthor
+      });
     }
+
     if (candidates.length < 2) throw Error('当前范围少于 2 首，换个筛选条件或再勾选一首。');
-    const customName = typeof presetName === 'string' && presetName ? presetName : $('profileName').value.trim();
-    let p = E.createProfile({ name: customName || ((f.genre || f.era || '跨体裁') + ' · ' + candidates.length + ' 首'), candidateIds: candidates, filter: f, catalogVersion: manifest.version });
+    const finalName = snapName || F.formatDefaultProfileName(f, candidates.length, picked);
+    let p = E.createProfile({ name: finalName, candidateIds: candidates, filter: f, catalogVersion: manifest.version });
     p = await D.saveProfile(makePair(p));
     await switchProfile(p);
-    if (!picked && Number.isFinite(validSize()) && candidates.length < validSize()) say('这个范围不足 ' + validSize() + ' 首，已按实际 ' + candidates.length + ' 首创建。');
+    if (!picked && Number.isFinite(howMany) && candidates.length < howMany) say('这个范围不足 ' + howMany + ' 首，已按实际 ' + candidates.length + ' 首创建。');
     else say();
   } finally { button.disabled = false; presetButtons.forEach(b => b.disabled = false); }
 }
 
 async function launchPreset(key) {
   const spec = QUICK_PRESETS[key]; if (!spec || !manifest) return;
-  $('genre').value = spec.genre; $('era').value = spec.era; $('size').value = spec.size;
-  $('selection').value = 'pool'; $('author').value = ''; $('theme').value = ''; $('meter').value = '';
-  $('profileName').value = ''; $('customLabel').hidden = true;
-  syncMeterVisibility();
-  await createProfile(spec.name);
+  await createProfile({
+    name: spec.name,
+    size: Number(spec.size),
+    picked: false,
+    filter: { genre: spec.genre, era: spec.era === ALL ? '' : spec.era, author: '', theme: '', meter: '' }
+  });
 }
 
 async function runSearch() {
@@ -809,7 +904,9 @@ function wire() {
   for (const b of document.querySelectorAll('nav button')) b.onclick = () => showPage(b.dataset.page);
   for (const b of document.querySelectorAll('.preset-card')) b.addEventListener('click', () => Promise.resolve().then(() => launchPreset(b.dataset.preset)).catch(fail));
   bind('create', () => createProfile()); bind('shareSettings', () => copy(sharedUrl())); bind('shareHome', () => copy(root.href));
-  $('genre').onchange = syncMeterVisibility;
+  $('genre').onchange = () => { syncMeterVisibility(); renderActiveFilters(); };
+  $('era').onchange = renderActiveFilters;
+  for (const id of ['author', 'theme', 'meter']) $(id).addEventListener('input', renderActiveFilters);
   $('size').onchange = () => { $('customLabel').hidden = $('size').value !== 'custom'; };
   for (const [name, o] of [['aWin', 'a'], ['bWin', 'b'], ['draw', 'draw'], ['skip', 'skip']]) bind(name, async () => {
     const p = active; if (!p || busy) return; const c = current(p);
@@ -941,7 +1038,9 @@ function pwa() {
 }
 
 async function init() {
-  wire(); pwa(); $('create').disabled = true;
+  wire(); pwa();
+  $('create').disabled = true;
+  document.querySelectorAll('.preset-card').forEach(b => b.disabled = true);
   const r = await fetch('./data/manifest.json'); if (!r.ok) throw Error('题库目录无法读取。'); manifest = await r.json();
   const [rf, legacy, tf, nf, savedNotes] = await Promise.all([
     fetch('./data/presets.json').catch(() => null),
@@ -951,6 +1050,7 @@ async function init() {
     D.listWorkNotes().catch(() => new Map())
   ]);
   if (rf?.ok) { const p = await rf.json(); presets = Array.isArray(p) ? p : (p.strata || p.tiers || p.presets || []); }
+  if (!presets.length) throw Error('题库分层索引加载失败，请刷新页面重试。');
   if (legacy?.ok) legacyMap = (await legacy.json()).items || [];
   if (tf?.ok) tagsData = await tf.json();
   if (nf?.ok) {
@@ -962,16 +1062,18 @@ async function init() {
   opts($('genre'), [ALL, ...known(genreList, manifest.shards.flatMap(s => s.genres || []))]);
   opts($('era'), [ALL, ...known(eraList, manifest.shards.flatMap(s => s.eras || []))]);
   syncMeterVisibility();
+  renderActiveFilters();
   $('catalogLine').textContent = '已开放 ' + manifest.total + ' 首 · 题库 ' + manifest.version;
   const stat = $('stats'); stat.replaceChildren(el('span', '实际收录 ' + manifest.total + ' 首，' + manifest.shards.length + ' 个按需加载的数据块，含 ' + notesMap.size + ' 首名篇精编赏析。'));
   for (const [label, o] of [['朝代', manifest.stats?.byEra ?? manifest.stats?.eras], ['体裁', manifest.stats?.byGenre ?? manifest.stats?.genres]]) {
     if (o && !Array.isArray(o) && typeof o === 'object') stat.append(el('br'), el('span', label + '：' + Object.entries(o).map(([k, v]) => k + ' ' + v).join('、')));
   }
-  $('presetStatus').textContent = '候选池按「传天下 → 镇国 → 鸣州 → 出县」四档优先抽取（以传世度为第一优先、兼顾文学性）；同层内随机抽选，入池后一律同分 1500 起步，不参与个人 Elo。';
+  $('presetStatus').textContent = '候选池按「传天下 → 镇国 → 鸣州 → 出县」四档优先抽取（以传世度为第一优先、兼顾文学性）；同层内随机抽选且限制单作者刷屏，入池后一律同分 1500 起步，不参与个人 Elo。';
   $('presetList').replaceChildren();
   for (const p of presets.slice(0, 20)) if (p?.label || p?.description) $('presetList').append(el('p', [p.label + (p.ids?.length ? '（' + p.ids.length + ' 首）' : ''), p.description].filter(Boolean).join('：')));
   $('presetList').append(el('p', '出县（第四优先）：全库其余全部作品，在耗尽前三档后自动随机补齐。'));
   $('create').disabled = false;
+  document.querySelectorAll('.preset-card').forEach(b => b.disabled = false);
   readShared();
   addEventListener('hashchange', () => { if (location.hash.startsWith('#arena=')) { PICKED.clear(); $('selection').value = 'pool'; readShared(); showPage('setup'); } });
   await listProfiles();

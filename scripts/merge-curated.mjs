@@ -30,19 +30,36 @@ const baseShards = manifest.shards.filter(s => !/^data\/works-ext-\d+\.json$/.te
 
 const baseKeys = new Set();
 const baseIds = new Set();
+const baseWorksByKey = new Map();
+const loadedBaseShards = new Map();
+const dirtyBaseShards = new Set();
+
 for (const s of baseShards) {
   const arr = JSON.parse(readFileSync(join(ROOT, 'public', s.path), 'utf8'));
+  loadedBaseShards.set(s.path, arr);
   for (const w of arr) {
     baseIds.add(w.id);
-    baseKeys.add(canonKey(w.author, w.text));
+    const key = canonKey(w.author, w.text);
+    baseKeys.add(key);
+    if (!baseWorksByKey.has(key)) baseWorksByKey.set(key, { shardPath: s.path, work: w });
   }
 }
 
 const addedWorks = [];
 const skippedExisting = [];
+const patchedGenres = [];
 for (const item of curated) {
   const key = canonKey(item.author, item.text);
   if (baseKeys.has(key)) {
+    const existing = baseWorksByKey.get(key);
+    if (existing && Array.isArray(item.genres)) {
+      const mergedGenres = [...new Set([...(existing.work.genres ?? []), ...item.genres])];
+      if (mergedGenres.length !== (existing.work.genres?.length ?? 0)) {
+        existing.work.genres = mergedGenres;
+        dirtyBaseShards.add(existing.shardPath);
+        patchedGenres.push(`${item.author}《${item.title}》->${JSON.stringify(mergedGenres)}`);
+      }
+    }
     skippedExisting.push(`${item.author}《${item.title}》`);
     continue;
   }
@@ -97,6 +114,10 @@ for (const w of addedWorks) {
 }
 flushExtShard();
 
+for (const shardPath of dirtyBaseShards) {
+  writeFileSync(join(ROOT, 'public', shardPath), JSON.stringify(loadedBaseShards.get(shardPath)), 'utf8');
+}
+
 const finalShards = [...baseShards, ...extShards];
 
 // 从全部最终分片精确重算 manifest 统计（与 tests/catalog.test.mjs 严格一致）
@@ -108,6 +129,8 @@ const bySource = Object.create(null);
 for (const s of finalShards) {
   const arr = JSON.parse(readFileSync(join(ROOT, 'public', s.path), 'utf8'));
   s.count = arr.length;
+  s.genres = [...new Set(arr.flatMap(w => w.genres ?? []))].sort();
+  s.eras = [...new Set(arr.map(w => w.era).filter(Boolean))].sort();
   for (const w of arr) {
     total++;
     if (w.era) byEra[w.era] = (byEra[w.era] ?? 0) + 1;
@@ -117,6 +140,7 @@ for (const s of finalShards) {
   }
 }
 
+manifest.version = '2026-12-11.1';
 manifest.total = total;
 manifest.shards = finalShards;
 manifest.stats = {
@@ -128,6 +152,7 @@ manifest.stats = {
 
 writeFileSync(join(DATA_DIR, 'manifest.json'), JSON.stringify(manifest), 'utf8');
 
-console.log(`Added curated works: ${addedWorks.length}, ext shards: ${extShards.length}`);
+console.log(`Added curated works: ${addedWorks.length}, ext shards: ${extShards.length}, patched genres: ${patchedGenres.length}`);
+if (patchedGenres.length) console.log('Patched genres:', patchedGenres);
 console.log(`Skipped already in base corpus (${skippedExisting.length}):`, skippedExisting);
 console.log(`New manifest.total: ${manifest.total}, byEra['近现代']: ${byEra['近现代'] ?? 0}, byGenre['散曲']: ${byGenre['散曲'] ?? 0}`);
