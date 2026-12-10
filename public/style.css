@@ -1,8 +1,664 @@
-:root{color-scheme:light;--paper:#f5f1e8;--surface:#fffdf8;--ink:#252c28;--muted:#555f57;--line:#d7d7c9;--green:#244f46;--on:#fff;--warm:#934b42;--shade:#edf0e7;--poetry:clamp(16px,4vw,25px);font:16px/1.65 system-ui,-apple-system,"Microsoft YaHei",sans-serif}
-@media(prefers-color-scheme:dark){:root:not([data-mode=light]){color-scheme:dark;--paper:#191e1c;--surface:#242b27;--ink:#eee9dc;--muted:#bbc5bd;--line:#48554d;--green:#a4d1bb;--on:#172f26;--warm:#eba9a0;--shade:#2c3d34}}
-:root[data-mode=dark]{color-scheme:dark;--paper:#191e1c;--surface:#242b27;--ink:#eee9dc;--muted:#bbc5bd;--line:#48554d;--green:#a4d1bb;--on:#172f26;--warm:#eba9a0;--shade:#2c3d34}
-:root[data-font=large]{--poetry:clamp(19px,4.75vw,29px)}:root[data-font=xl]{--poetry:clamp(22px,5.4vw,33px)}
-*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink)}[hidden]{display:none!important}header,main,nav{max-width:72rem;margin:auto;padding-inline:clamp(.65rem,3vw,1.6rem)}header{padding-top:clamp(1rem,4vw,2.8rem);display:flex;align-items:flex-start;justify-content:space-between;gap:.5rem}.brand small{letter-spacing:.15em;color:var(--green);font-weight:700}.brand h1{font:600 clamp(2rem,7vw,3.8rem)/1.3 "Songti SC",STSong,SimSun,serif;letter-spacing:.08em;margin:.3rem 0}.brand p{margin:0 0 1rem;color:var(--muted)}nav{display:flex;gap:.35rem;overflow:auto;padding-bottom:.85rem}nav button{flex:1 0 auto;white-space:nowrap;padding-inline:.65rem}nav button[aria-current=page]{background:var(--green);color:var(--on);border-color:var(--green)}
-main{padding-bottom:max(2rem,env(safe-area-inset-bottom));}h2{font-size:1.2rem;margin:0 0 .6rem}p{margin:.5rem 0}.card,.duelgrid article,.banner,#notice{border:1px solid var(--line);border-radius:14px;padding:clamp(.75rem,3vw,1.3rem);background:var(--surface);margin-bottom:.85rem}#notice,.banner{color:var(--warm);padding:.75rem}.muted,.duelbar{color:var(--muted);font-size:.92rem}.row,.duelbar{display:flex;gap:.5rem;align-items:center;flex-wrap:wrap;margin:.6rem 0}.duelbar{justify-content:space-between}.equal{flex-wrap:nowrap}.equal button{flex:1 1 0;padding-inline:.25rem}.filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(10rem,100%),1fr));gap:.75rem}label{display:flex;flex-direction:column;gap:.2rem;font-size:.93rem}label:has(input[type=checkbox]){display:flex;flex-direction:row;align-items:center}.row label{min-width:0}
-button,input,select{font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:8px;min-height:44px;padding:.4rem .65rem}input,select{width:100%}input[type=checkbox]{width:1.25rem;min-height:1.25rem;accent-color:var(--green)}button{font-weight:600;cursor:pointer;touch-action:manipulation}button.primary{border-color:var(--green);background:var(--green);color:var(--on)}button:disabled{opacity:.55;cursor:default}:focus-visible{outline:2px solid var(--green);outline-offset:2px}a{color:var(--green)}
-.duelgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem;align-items:stretch}.duelgrid article{padding:.65rem .35rem;margin:0;text-align:center;min-width:0}.verse{height:clamp(9rem,33vh,28rem);overflow:auto;white-space:pre-wrap;overflow-wrap:break-word;font:500 var(--poetry)/1.75 "Noto Serif CJK SC","Songti SC",STSong,SimSun,serif;padding:.35rem 0;margin:.4rem 0;text-align:center}.side{color:var(--green);font-weight:700}.voteBar{position:sticky;bottom:0;background:var(--paper);padding:.25rem 0 max(.25rem,env(safe-area-inset-bottom));z-index:1}.voteBar .row{margin:.35rem 0}.tablewrap{overflow:auto}table{width:100%;border-collapse:collapse}th,td{padding:.55rem .38rem;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}th{white-space:nowrap;font-size:.87rem}td{font-size:.92rem}td:first-child{min-width:2.6rem}.entry{border-bottom:1px solid var(--line);padding:.55rem 0}.entry summary{cursor:pointer;min-height:44px}.fulltext{white-space:pre-wrap}.rank-work{min-width:6.5rem}@media(max-width:420px){nav button{padding-inline:.45rem;font-size:.9rem}.verse{height:clamp(8rem,30vh,18rem)}}@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+:root {
+  color-scheme: light;
+  --paper: #f5f1e8;
+  --surface: #fffdf8;
+  --surface-sub: #f9f6ee;
+  --ink: #252c28;
+  --muted: #58625a;
+  --line: #d4d3c5;
+  --line-soft: #e6e3d8;
+  --green: #244f46;
+  --green-hover: #1c3f37;
+  --on: #ffffff;
+  --warm: #934b42;
+  --danger: #a63a32;
+  --danger-bg: rgba(166, 58, 50, 0.08);
+  --shade: #e9ece2;
+  --shadow-card: 0 2px 10px rgba(37, 44, 40, 0.04);
+  --poetry-fallback: 1.32rem;
+  --poetry-cqi: 5.4;
+  --poetry-min: 1.05rem;
+  --poetry-max: 1.55rem;
+  --ci-fallback: 1.12rem;
+  --ci-cqi: 4.1;
+  --ci-min: 1rem;
+  --ci-max: 1.24rem;
+  font: 16px/1.65 system-ui, -apple-system, "Microsoft YaHei", sans-serif;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-mode=light]) {
+    color-scheme: dark;
+    --paper: #181d1b;
+    --surface: #222925;
+    --surface-sub: #1c221f;
+    --ink: #eee9dc;
+    --muted: #b6c0b8;
+    --line: #445049;
+    --line-soft: #313b35;
+    --green: #a4d1bb;
+    --green-hover: #b8dfc9;
+    --on: #152b22;
+    --warm: #eba9a0;
+    --danger: #f08e84;
+    --danger-bg: rgba(240, 142, 132, 0.14);
+    --shade: #2b3a32;
+    --shadow-card: 0 2px 12px rgba(0, 0, 0, 0.22);
+  }
+}
+
+:root[data-mode=dark] {
+  color-scheme: dark;
+  --paper: #181d1b;
+  --surface: #222925;
+  --surface-sub: #1c221f;
+  --ink: #eee9dc;
+  --muted: #b6c0b8;
+  --line: #445049;
+  --line-soft: #313b35;
+  --green: #a4d1bb;
+  --green-hover: #b8dfc9;
+  --on: #152b22;
+  --warm: #eba9a0;
+  --danger: #f08e84;
+  --danger-bg: rgba(240, 142, 132, 0.14);
+  --shade: #2b3a32;
+  --shadow-card: 0 2px 12px rgba(0, 0, 0, 0.22);
+}
+
+:root[data-font=large] {
+  --poetry-fallback: 1.5rem;
+  --poetry-cqi: 6.1;
+  --poetry-min: 1.18rem;
+  --poetry-max: 1.8rem;
+  --ci-fallback: 1.26rem;
+  --ci-cqi: 4.6;
+  --ci-min: 1.1rem;
+  --ci-max: 1.42rem;
+}
+
+:root[data-font=xl] {
+  --poetry-fallback: 1.68rem;
+  --poetry-cqi: 6.8;
+  --poetry-min: 1.3rem;
+  --poetry-max: 2.05rem;
+  --ci-fallback: 1.4rem;
+  --ci-cqi: 5.2;
+  --ci-min: 1.2rem;
+  --ci-max: 1.62rem;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  overflow-x: clip;
+}
+
+[hidden] { display: none !important; }
+
+/* 顶栏与导航 */
+.topbar {
+  border-bottom: 1px solid var(--line-soft);
+  background: var(--paper);
+}
+
+.topbar-inner {
+  max-width: 68rem;
+  margin: auto;
+  padding: .55rem clamp(.75rem, 3vw, 1.5rem);
+  min-height: 3.75rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .65rem 1rem;
+  flex-wrap: wrap;
+}
+
+.brand h1 {
+  font: 600 clamp(1.3rem, 2.4vw, 1.65rem)/1.25 "Songti SC", STSong, SimSun, serif;
+  letter-spacing: .1em;
+  margin: 0;
+  white-space: nowrap;
+}
+
+.topbar-right {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+nav {
+  display: flex;
+  align-items: center;
+  gap: .25rem;
+  flex-wrap: wrap;
+}
+
+nav button {
+  min-height: 38px;
+  padding: .3rem .78rem;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+nav button:hover {
+  background: var(--shade);
+  color: var(--ink);
+}
+
+nav button[aria-current=page] {
+  background: var(--green);
+  color: var(--on);
+  border-color: var(--green);
+  font-weight: 600;
+}
+
+/* 主体与页面窄宽档位 */
+main {
+  max-width: 68rem;
+  margin: auto;
+  padding: 1rem clamp(.75rem, 3vw, 1.5rem) max(2rem, env(safe-area-inset-bottom));
+}
+
+#setup, #library, #profiles, #about {
+  max-width: 54rem;
+  margin-inline: auto;
+}
+
+h2 {
+  font-size: 1.2rem;
+  margin: 0 0 .35rem;
+}
+
+p { margin: .5rem 0; }
+
+.lead {
+  color: var(--muted);
+  margin: .15rem 0 0;
+  font-size: .96rem;
+}
+
+.card, .banner, #notice {
+  border: 1px solid var(--line-soft);
+  border-radius: 16px;
+  padding: clamp(.9rem, 3vw, 1.45rem);
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+  margin-bottom: .95rem;
+}
+
+#notice, .banner {
+  color: var(--warm);
+  padding: .7rem 1rem;
+  font-size: .94rem;
+}
+
+.muted {
+  color: var(--muted);
+  font-size: .92rem;
+}
+
+.row {
+  display: flex;
+  gap: .55rem;
+  align-items: center;
+  flex-wrap: wrap;
+  margin: .65rem 0;
+}
+
+.row.toolbar-row {
+  align-items: flex-end;
+}
+
+.row label { min-width: 0; }
+.row label.grow { flex: 1 1 14rem; }
+
+label {
+  display: flex;
+  flex-direction: column;
+  gap: .28rem;
+  font-size: .92rem;
+  color: var(--ink);
+}
+
+label.inline-check,
+label:has(input[type=checkbox]) {
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  gap: .45rem;
+  cursor: pointer;
+}
+
+.field-help {
+  font-size: .82rem;
+  color: var(--muted);
+  line-height: 1.35;
+}
+
+button, input, select {
+  font: inherit;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  min-height: 44px;
+  padding: .4rem .7rem;
+}
+
+input, select { width: 100%; }
+
+input[type=checkbox] {
+  width: 1.15rem;
+  min-height: 1.15rem;
+  accent-color: var(--green);
+}
+
+button {
+  font-weight: 600;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background-color .15s ease, border-color .15s ease, color .15s ease;
+}
+
+button.primary {
+  border-color: var(--green);
+  background: var(--green);
+  color: var(--on);
+}
+
+button.primary:hover:not(:disabled) {
+  background: var(--green-hover);
+  border-color: var(--green-hover);
+}
+
+button.ghost {
+  background: transparent;
+  border-color: var(--line);
+  color: var(--ink);
+  font-weight: 500;
+}
+
+button.ghost:hover:not(:disabled) {
+  background: var(--shade);
+  border-color: var(--line);
+}
+
+button.sm {
+  min-height: 36px;
+  padding: .25rem .68rem;
+  font-size: .88rem;
+  border-radius: 8px;
+}
+
+button.danger {
+  background: transparent;
+  color: var(--danger);
+  border-color: var(--danger);
+  font-weight: 500;
+}
+
+button.danger:hover:not(:disabled) {
+  background: var(--danger-bg);
+}
+
+button:disabled {
+  opacity: .55;
+  cursor: default;
+}
+
+:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 2px;
+}
+
+a { color: var(--green); }
+
+/* 开擂页 */
+.setup-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: .5rem 1rem;
+  flex-wrap: wrap;
+  margin-bottom: .9rem;
+  padding-bottom: .75rem;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.setup-head p { margin: .15rem 0 0; }
+
+.section-label {
+  font-size: .86rem;
+  font-weight: 600;
+  color: var(--muted);
+  letter-spacing: .04em;
+  margin: 0 0 .45rem;
+}
+
+.presets {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: .65rem;
+  margin-bottom: 1.1rem;
+}
+
+.preset-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: .2rem;
+  text-align: left;
+  padding: .75rem .9rem;
+  background: var(--surface-sub);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  min-height: 4.3rem;
+}
+
+.preset-card:hover:not(:disabled) {
+  border-color: var(--green);
+  background: var(--shade);
+}
+
+.preset-title {
+  font-weight: 600;
+  font-size: .98rem;
+  color: var(--ink);
+}
+
+.preset-sub {
+  font-weight: 400;
+  font-size: .82rem;
+  color: var(--muted);
+  line-height: 1.35;
+}
+
+.filters-core {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: .85rem;
+  margin: .35rem 0 .85rem;
+}
+
+.more-filters {
+  border: 1px solid var(--line-soft);
+  border-radius: 12px;
+  background: var(--surface-sub);
+  padding: .6rem .9rem;
+  margin: .6rem 0 .85rem;
+}
+
+.more-filters summary {
+  cursor: pointer;
+  font-size: .92rem;
+  font-weight: 500;
+  color: var(--muted);
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 30px;
+}
+
+.more-filters summary::-webkit-details-marker { display: none; }
+
+.more-filters summary::after {
+  content: "展开";
+  font-size: .82rem;
+  color: var(--green);
+}
+
+.more-filters[open] summary::after {
+  content: "收起";
+}
+
+.filters-more {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .85rem;
+  padding-top: .75rem;
+  margin-top: .55rem;
+  border-top: 1px solid var(--line-soft);
+}
+
+.setup-hint {
+  margin: .4rem 0 .85rem;
+  font-size: .88rem;
+}
+
+.action-row { margin-bottom: 0; }
+
+/* 对决页 */
+.duelbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem .85rem;
+  flex-wrap: wrap;
+  margin: 0 0 .7rem;
+}
+
+.duel-status {
+  display: flex;
+  align-items: center;
+  gap: .6rem;
+  flex-wrap: wrap;
+  font-size: .92rem;
+  color: var(--muted);
+}
+
+.save-badge {
+  font-size: .84rem;
+  color: var(--green);
+}
+
+.duel-tools {
+  display: flex;
+  align-items: center;
+  gap: .4rem;
+  flex-wrap: wrap;
+}
+
+.duelgrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+  align-items: stretch;
+}
+
+.poem-card {
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  background: var(--surface);
+  border: 1px solid var(--line-soft);
+  border-radius: 16px;
+  box-shadow: var(--shadow-card);
+  padding: clamp(.9rem, 3.2cqi, 1.5rem);
+}
+
+.card-head {
+  display: flex;
+  justify-content: center;
+  margin-bottom: .2rem;
+}
+
+.side-seal {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 6px;
+  border: 1.5px solid var(--warm);
+  color: var(--warm);
+  font: 600 1rem/1 "Songti SC", STSong, SimSun, serif;
+  user-select: none;
+}
+
+.verse {
+  flex: 1 0 auto;
+  min-height: clamp(9.5rem, 26vh, 15.5rem);
+  max-height: clamp(18rem, 56vh, 34rem);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: .75rem .4rem;
+  font-family: "Noto Serif CJK SC", "Songti SC", STSong, SimSun, serif;
+  font-weight: 500;
+  font-size: var(--poetry-fallback);
+  font-size: clamp(var(--poetry-min), calc(var(--poetry-cqi) * 1cqi), var(--poetry-max));
+  line-height: 2;
+  letter-spacing: .08em;
+}
+
+.verse-body {
+  margin-block: auto;
+  max-width: 100%;
+}
+
+.verse.is-regular .verse-body {
+  text-align: center;
+}
+
+.verse.is-ci {
+  font-size: var(--ci-fallback);
+  font-size: clamp(var(--ci-min), calc(var(--ci-cqi) * 1cqi), var(--ci-max));
+  line-height: 2.05;
+  letter-spacing: .05em;
+  padding-inline: clamp(.5rem, 3.5cqi, 1.35rem);
+}
+
+.verse.is-ci .verse-body {
+  width: 100%;
+  max-width: 23em;
+  text-align: justify;
+  text-justify: inter-ideograph;
+  line-break: strict;
+}
+
+.verse.is-ci .verse-line + .verse-line {
+  margin-top: .85em;
+}
+
+.verse.is-prose {
+  font-size: var(--ci-fallback);
+  font-size: clamp(var(--ci-min), calc(var(--ci-cqi) * 1cqi), var(--ci-max));
+  line-height: 1.95;
+  letter-spacing: .04em;
+  padding-inline: clamp(.5rem, 3.5cqi, 1.25rem);
+}
+
+.verse.is-prose .verse-body {
+  width: fit-content;
+  max-width: min(100%, 24em);
+  text-align: left;
+}
+
+.verse-line {
+  margin: 0;
+  max-width: 100%;
+  overflow-wrap: break-word;
+}
+
+.verse-line.couplet-gap {
+  margin-top: .55em;
+}
+
+.poem-info {
+  text-align: center;
+  font-size: .9rem;
+  margin: .15rem 0 .55rem;
+}
+
+.card-foot {
+  margin-top: .5rem;
+  padding-top: .7rem;
+  border-top: 1px solid var(--line-soft);
+  display: flex;
+  justify-content: center;
+}
+
+.vote-btn {
+  width: min(100%, 14rem);
+  min-height: 44px;
+  border-radius: 10px;
+}
+
+.duel-secondary {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: .6rem;
+  flex-wrap: wrap;
+  margin: .85rem 0 .45rem;
+}
+
+.duel-secondary button {
+  min-width: 6.2rem;
+  min-height: 40px;
+}
+
+.pearl-bar {
+  text-align: center;
+  margin-top: .45rem;
+}
+
+/* 表格与列表 */
+.tablewrap { overflow: auto; }
+table { width: 100%; border-collapse: collapse; }
+th, td { padding: .58rem .42rem; border-bottom: 1px solid var(--line-soft); text-align: left; vertical-align: top; }
+th { white-space: nowrap; font-size: .87rem; color: var(--muted); }
+td { font-size: .92rem; }
+td:first-child { min-width: 2.6rem; }
+.rank-work { min-width: 6.5rem; }
+
+.entry { border-bottom: 1px solid var(--line-soft); padding: .65rem 0; }
+.entry:last-child { border-bottom: none; }
+.entry summary { cursor: pointer; min-height: 40px; display: flex; align-items: center; }
+.fulltext { white-space: pre-wrap; line-height: 1.8; }
+
+.doc-links { gap: .6rem 1.35rem; }
+
+/* 响应式断点 */
+@media (max-width: 720px) {
+  .topbar-inner { padding: .48rem .75rem; }
+  .topbar-right { width: 100%; justify-content: space-between; }
+  nav { gap: .15rem; }
+  nav button {
+    min-height: 36px;
+    padding: .25rem .52rem;
+    font-size: .9rem;
+  }
+  .filters-core { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 640px) {
+  .presets { grid-template-columns: 1fr; }
+  .filters-core, .filters-more { grid-template-columns: 1fr; }
+  .duelgrid { grid-template-columns: 1fr; gap: .75rem; }
+  .poem-card { padding: .85rem .95rem; }
+  .verse { min-height: 7.5rem; max-height: 55vh; padding: .5rem .2rem; }
+  .vote-btn { width: min(100%, 11.5rem); min-height: 40px; }
+  .duelbar { gap: .45rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    scroll-behavior: auto !important;
+    transition: none !important;
+  }
+}

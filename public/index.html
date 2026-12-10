@@ -7,13 +7,201 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; img-src 'self' blob: data:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <link rel="manifest" href="./manifest.webmanifest"><link rel="icon" href="./icons/icon-192.png"><link rel="stylesheet" href="./style.css?v=__BUILD__">
 <title>千古诗擂</title></head>
-<body><header><div class="brand"><small>个人诗词鉴赏与评选</small><h1>千古诗擂</h1><p>不问姓名，只论诗心。</p></div><button id="install" hidden>安装应用</button></header>
-<nav aria-label="主导航"><button data-page="setup" aria-current="page">开擂</button><button data-page="duel">对决</button><button data-page="rank">个人榜</button><button data-page="library">总库</button><button data-page="profiles">档案</button><button data-page="about">说明</button></nav>
-<main><p id="notice" aria-live="polite" hidden></p>
-<section id="setup"><div class="card"><h2>开一场新的评选</h2><p id="catalogLine">正在读取题库目录…</p><div class="filters"><label>体裁<select id="genre"></select></label><label>朝代<select id="era"></select></label><label>诗人<input id="author" placeholder="可选，如：王维"></label><label>题材<input id="theme" placeholder="可选；仅匹配已标注作品"></label><label>词牌／曲牌<input id="meter" placeholder="可选，如：如梦令"></label><label>规模<select id="size"><option value="50">精华场 · 50 首</option><option value="100" selected>经典场 · 100 首</option><option value="200">进阶场 · 200 首</option><option value="500">大师场 · 500 首</option><option value="1000">宗师场 · 1000 首</option><option value="2000">通鉴场 · 2000 首</option><option value="all">当前范围全题库</option><option value="custom">自定义数量</option></select></label><label id="customLabel" hidden>候选数<input id="customSize" type="number" min="2" max="10000" value="20"></label><label>候选来源<select id="selection"><option value="pool">按当前筛选抽取</option><option value="picked">已勾选的作品</option></select></label><label>档案名称<input id="profileName" maxlength="80" placeholder="可选，仅本机保存"></label></div><p class="muted" id="setupHint">候选池不足时按实际数量创建。无可靠预设依据的作品仍可进入评选，所有作品同分起步。</p><div class="row"><button class="primary" id="create">创建评选</button><button id="shareSettings">复制设置链接</button><button id="pin">下载此范围供离线使用</button></div></div></section>
-<section id="duel" hidden><div class="duelbar"><span id="duelMeta"></span><span id="save" role="status"></span></div><p id="duelEmpty" class="card" hidden>还没有可用的评选。去「开擂」新建，或在「档案」继续已有评选。</p><div id="duelArea"><div id="challengeBanner" class="banner" hidden>遗珠挑战：这一局不计入正式 Elo，候选池不会自动改变。</div><div class="duelgrid"><article><span class="side">甲</span><div id="poemA" class="verse" tabindex="0"></div><p id="infoA" class="muted" hidden></p></article><article><span class="side">乙</span><div id="poemB" class="verse" tabindex="0"></div><p id="infoB" class="muted" hidden></p></article></div><div class="voteBar"><div class="row equal"><button class="primary" id="aWin">甲胜</button><button class="primary" id="bWin">乙胜</button></div><div class="row equal"><button id="draw">不分伯仲</button><button id="skip">跳过</button><button id="undo">撤回</button></div></div><div class="row"><button id="showInfo">查看作品信息</button><button id="challenge">遗珠挑战</button><button id="pause">暂停</button></div><p class="muted" id="lastPearl"></p></div></section>
-<section id="rank" hidden><div class="card"><h2>个人排行榜</h2><div class="row"><label>显示<select id="rankLimit"><option>10</option><option selected>50</option><option>100</option><option value="all">全部</option></select></label><button id="csv">导出 CSV</button><button id="md">导出 Markdown</button><button id="png">保存分享图</button></div><p id="rankSummary" class="muted"></p><div class="tablewrap"><table><thead><tr><th>名次</th><th>作品</th><th>Elo</th><th>胜率／样本</th><th>对比</th></tr></thead><tbody id="ranking"></tbody></table></div></div><div class="card"><h2>偏好统计</h2><p class="muted">按实际投票的胜作统计；未控制候选池和出场偏差，不能当成普遍偏好。</p><div id="insight"></div></div><div class="card"><h2>历史对战</h2><label><input id="historyReveal" type="checkbox"> 显示作品身份</label><ol id="history"></ol><button id="moreHistory" hidden>显示更多</button></div></section>
-<section id="library" hidden><div class="card"><h2>古诗词总库</h2><p class="muted">搜索当前开擂范围；选择作品可组成独立候选池。体裁和文本状态以条目标注为准。</p><div class="row"><label>检索<input id="search" placeholder="作者、题目、词牌"></label><button id="searchGo">检索</button><button id="usePicked">用勾选创建</button><button id="expand">加入当前档案</button></div><p id="searchState" class="muted"></p><div id="works"></div><button id="moreWorks" hidden>显示更多</button></div></section>
-<section id="profiles" hidden><div class="card"><h2>本机评选档案</h2><p class="muted">每位访客独立保存。不登录，也不上传。清除浏览器数据、换设备或换域名可能丢失进度，请导出 JSON 备份。</p><div class="row"><button id="export">导出当前 JSON</button><button id="exportAll">备份全部档案</button><button id="import">导入 JSON</button><input id="file" type="file" accept=".json,application/json" hidden><button id="exportAnon">导出匿名对战</button></div><div id="profileList"></div></div></section>
-<section id="about" hidden><div class="card"><h2>数据、预设榜和方法</h2><p id="stats"></p><p id="presetStatus"></p><div id="presetList"></div><p>所有作品从同一 Elo 起步。胜、平、负按 1、0.5、0 记分，跳过不计分；较少样本仅显示积分，不给确定名次。匹配兼顾覆盖、近分对手和探索。</p><div class="row"><a href="./docs/SOURCES.md">题库来源与授权</a><a href="./docs/DATA.md">数据字典</a><a href="./docs/METHOD.md">算法与预设榜方法</a></div></div><div class="card"><h2>阅读设置</h2><div class="row"><label>主题<select id="themeMode"><option value="system">随系统</option><option value="light">浅色</option><option value="dark">深色</option></select></label><label>正文字号<select id="font"><option value="normal">标准</option><option value="large">大</option><option value="xl">特大</option></select></label><button id="shareHome">复制网站入口</button><button id="applyUpdate" hidden>应用网站更新</button></div><p id="pwaStatus" class="muted">正在准备离线页面…</p><p>安卓 Chrome 可在菜单选择「安装应用」或「添加到主屏幕」。第一次联网后使用「下载此范围」，再离线评选。</p></div></section>
-</main><script type="module" src="./app.mjs?v=__BUILD__"></script></body></html>
+<body>
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="brand">
+      <h1>千古诗擂</h1>
+    </div>
+    <div class="topbar-right">
+      <nav aria-label="主导航">
+        <button data-page="setup" aria-current="page">开擂</button>
+        <button data-page="duel">对决</button>
+        <button data-page="rank">个人榜</button>
+        <button data-page="library">总库</button>
+        <button data-page="profiles">档案</button>
+        <button data-page="about">说明</button>
+      </nav>
+      <button id="install" class="ghost sm" hidden>安装应用</button>
+    </div>
+  </div>
+</header>
+<main>
+  <p id="notice" aria-live="polite" hidden></p>
+  <section id="setup">
+    <div class="card">
+      <div class="setup-head">
+        <div>
+          <h2>开一场新的评选</h2>
+          <p class="lead">不问姓名，只论诗心。</p>
+        </div>
+        <p id="catalogLine" class="muted">正在读取题库目录…</p>
+      </div>
+      <div class="preset-block">
+        <p class="section-label">快捷开局</p>
+        <div class="presets">
+          <button type="button" class="preset-card" data-preset="qijue100">
+            <span class="preset-title">七绝经典 · 100 首</span>
+            <span class="preset-sub">七言绝句</span>
+          </button>
+          <button type="button" class="preset-card" data-preset="tang7lv100">
+            <span class="preset-title">唐代七律 · 100 首</span>
+            <span class="preset-sub">唐 · 七言律诗</span>
+          </button>
+          <button type="button" class="preset-card" data-preset="songci100">
+            <span class="preset-title">宋词经典 · 100 首</span>
+            <span class="preset-sub">宋词精选</span>
+          </button>
+        </div>
+      </div>
+      <div class="custom-block">
+        <p class="section-label">自定义范围</p>
+        <div class="filters-core">
+          <label>体裁<select id="genre"></select></label>
+          <label>规模<select id="size"><option value="50">精华场 · 50 首</option><option value="100" selected>经典场 · 100 首</option><option value="200">进阶场 · 200 首</option><option value="500">大师场 · 500 首</option><option value="1000">宗师场 · 1000 首</option><option value="2000">通鉴场 · 2000 首</option><option value="all">当前范围全题库</option><option value="custom">自定义数量</option></select></label>
+          <label>候选来源<select id="selection"><option value="pool">按当前筛选抽取</option><option value="picked">已勾选的作品</option></select></label>
+          <label id="customLabel" hidden>自定义候选数<input id="customSize" type="number" min="2" max="10000" value="20"></label>
+        </div>
+        <details id="moreFilters" class="more-filters">
+          <summary>更多筛选（朝代、诗人、题材、词牌、档案名）</summary>
+          <div class="filters-more">
+            <label>朝代<select id="era"></select></label>
+            <label>诗人<input id="author" placeholder="可选，如：王维"></label>
+            <label>题材<input id="theme" placeholder="可选，如：边塞" aria-describedby="themeHelp"><small id="themeHelp" class="field-help">仅匹配已标注题材的作品</small></label>
+            <label id="meterLabel">词牌／曲牌<input id="meter" placeholder="可选，如：如梦令"></label>
+            <label>档案名称<input id="profileName" maxlength="80" placeholder="可选，仅本机保存"></label>
+          </div>
+        </details>
+      </div>
+      <p class="muted setup-hint" id="setupHint">候选池不足时按实际数量创建。无可靠预设依据的作品仍可进入评选，所有作品同分起步。</p>
+      <div class="row action-row">
+        <button class="primary" id="create">创建评选</button>
+        <button class="ghost" id="shareSettings">复制设置链接</button>
+        <button class="ghost" id="pin">下载此范围供离线使用</button>
+      </div>
+    </div>
+  </section>
+  <section id="duel" hidden>
+    <div class="duelbar">
+      <div class="duel-status">
+        <span id="duelMeta"></span>
+        <span id="save" class="save-badge" role="status"></span>
+      </div>
+      <div class="duel-tools">
+        <button id="showInfo" class="ghost sm">查看作品信息</button>
+        <button id="challenge" class="ghost sm">遗珠挑战</button>
+        <button id="pause" class="ghost sm">暂停</button>
+      </div>
+    </div>
+    <p id="duelEmpty" class="card" hidden>还没有可用的评选。去「开擂」新建，或在「档案」继续已有评选。</p>
+    <div id="duelArea">
+      <div id="challengeBanner" class="banner" hidden>遗珠挑战：这一局不计入正式 Elo，候选池不会自动改变。</div>
+      <div class="duelgrid">
+        <article class="poem-card">
+          <div class="card-head"><span class="side-seal">甲</span></div>
+          <div id="poemA" class="verse" tabindex="0"></div>
+          <p id="infoA" class="poem-info muted" hidden></p>
+          <div class="card-foot"><button class="primary vote-btn" id="aWin">甲胜</button></div>
+        </article>
+        <article class="poem-card">
+          <div class="card-head"><span class="side-seal">乙</span></div>
+          <div id="poemB" class="verse" tabindex="0"></div>
+          <p id="infoB" class="poem-info muted" hidden></p>
+          <div class="card-foot"><button class="primary vote-btn" id="bWin">乙胜</button></div>
+        </article>
+      </div>
+      <div class="duel-secondary">
+        <button id="draw" class="ghost">不分伯仲</button>
+        <button id="skip" class="ghost">跳过</button>
+        <button id="undo" class="ghost">撤回</button>
+      </div>
+      <p class="muted pearl-bar" id="lastPearl"></p>
+    </div>
+  </section>
+  <section id="rank" hidden>
+    <div class="card">
+      <h2>个人排行榜</h2>
+      <div class="row toolbar-row">
+        <label>显示<select id="rankLimit"><option>10</option><option selected>50</option><option>100</option><option value="all">全部</option></select></label>
+        <button id="csv" class="ghost">导出 CSV</button>
+        <button id="md" class="ghost">导出 Markdown</button>
+        <button id="png" class="ghost">保存分享图</button>
+      </div>
+      <p id="rankSummary" class="muted"></p>
+      <div class="tablewrap">
+        <table>
+          <thead><tr><th>名次</th><th>作品</th><th>Elo</th><th>胜率／样本</th><th>对比</th></tr></thead>
+          <tbody id="ranking"></tbody>
+        </table>
+      </div>
+    </div>
+    <div class="card">
+      <h2>偏好统计</h2>
+      <p class="muted">按实际投票的胜作统计；未控制候选池和出场偏差，不能当成普遍偏好。</p>
+      <div id="insight"></div>
+    </div>
+    <div class="card">
+      <h2>历史对战</h2>
+      <label class="inline-check"><input id="historyReveal" type="checkbox"> 显示作品身份</label>
+      <ol id="history"></ol>
+      <button id="moreHistory" class="ghost" hidden>显示更多</button>
+    </div>
+  </section>
+  <section id="library" hidden>
+    <div class="card">
+      <h2>古诗词总库</h2>
+      <p class="muted">搜索当前开擂范围；选择作品可组成独立候选池。体裁和文本状态以条目标注为准。</p>
+      <div class="row toolbar-row">
+        <label class="grow">检索<input id="search" placeholder="作者、题目、词牌"></label>
+        <button id="searchGo" class="primary">检索</button>
+        <button id="usePicked" class="ghost">用勾选创建</button>
+        <button id="expand" class="ghost">加入当前档案</button>
+      </div>
+      <p id="searchState" class="muted" role="status" aria-live="polite"></p>
+      <div id="works" aria-busy="false"></div>
+      <button id="moreWorks" class="ghost" hidden>显示更多</button>
+    </div>
+  </section>
+  <section id="profiles" hidden>
+    <div class="card">
+      <h2>本机评选档案</h2>
+      <p class="muted">每位访客独立保存。不登录，也不上传。清除浏览器数据、换设备或换域名可能丢失进度，请导出 JSON 备份。</p>
+      <div class="row">
+        <button id="export" class="ghost">导出当前 JSON</button>
+        <button id="exportAll" class="ghost">备份全部档案</button>
+        <button id="import" class="ghost">导入 JSON</button>
+        <input id="file" type="file" accept=".json,application/json" hidden>
+        <button id="exportAnon" class="ghost">导出匿名对战</button>
+      </div>
+      <div id="profileList"></div>
+    </div>
+  </section>
+  <section id="about" hidden>
+    <div class="card">
+      <h2>数据、预设榜和方法</h2>
+      <p id="stats"></p>
+      <p id="presetStatus"></p>
+      <div id="presetList"></div>
+      <p>所有作品从同一 Elo 起步。胜、平、负按 1、0.5、0 记分，跳过不计分；较少样本仅显示积分，不给确定名次。匹配兼顾覆盖、近分对手和探索。</p>
+      <div class="row doc-links">
+        <a href="./docs/SOURCES.md">题库来源与授权</a>
+        <a href="./docs/DATA.md">数据字典</a>
+        <a href="./docs/METHOD.md">算法与预设榜方法</a>
+      </div>
+    </div>
+    <div class="card">
+      <h2>阅读设置</h2>
+      <div class="row toolbar-row">
+        <label>主题<select id="themeMode"><option value="system">随系统</option><option value="light">浅色</option><option value="dark">深色</option></select></label>
+        <label>正文字号<select id="font"><option value="normal">标准</option><option value="large">大</option><option value="xl">特大</option></select></label>
+        <button id="shareHome" class="ghost">复制网站入口</button>
+        <button id="applyUpdate" class="primary" hidden>应用网站更新</button>
+      </div>
+      <p id="pwaStatus" class="muted">正在准备离线页面…</p>
+      <p>安卓 Chrome 可在菜单选择「安装应用」或「添加到主屏幕」。第一次联网后使用「下载此范围」，再离线评选。</p>
+    </div>
+  </section>
+</main>
+<script type="module" src="./app.mjs?v=__BUILD__"></script>
+</body>
+</html>

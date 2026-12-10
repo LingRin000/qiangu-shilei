@@ -1,10 +1,17 @@
 import * as E from './engine.mjs';
 import * as D from './store.mjs';
+import * as F from './format.mjs';
 const $=id=>document.getElementById(id), root=new URL('./',location.href), ALL='全部';
 const BOOK=new Map(), SHARDS=new Map(), PICKED=new Set(), INDEX=new Map(), METADATA=new Map(), BUCKETS=new Map();
 const genreList=['五言绝句','七言绝句','五言律诗','七言律诗','排律','五言古诗','七言古诗','杂言古诗','乐府','歌行','诗经','楚辞','词','散曲','其他'];
 const eraList=['先秦','两汉','魏晋南北朝','隋','唐','五代','宋','辽','金','元','明','清','近现代','待核实'];
+const QUICK_PRESETS={
+  qijue100:{genre:'七言绝句',era:ALL,size:'100',name:'七绝经典 · 100 首'},
+  tang7lv100:{genre:'七言律诗',era:'唐',size:'100',name:'唐代七律 · 100 首'},
+  songci100:{genre:'词',era:'宋',size:'100',name:'宋词经典 · 100 首'}
+};
 let manifest, legacyMap=[], presets=[], active=null, busy=false, exposed=false, list=[], limit=24, historyLimit=24, seed=Date.now()>>>0, pendingPearl=null, installPrompt, registration;
+let searchSeq=0, searching=false, searchError='', searchRan=false;
 const el=(tag,content,cls)=>{const e=document.createElement(tag);if(content!==undefined)e.textContent=content;if(cls)e.className=cls;return e};
 function say(msg=''){$('notice').textContent=msg;$('notice').hidden=!msg}
 function showPage(page){
@@ -24,8 +31,14 @@ const scopes=()=>{
   let f=filters();
   return manifest.shards.filter(s=>(!f.genre||!s.genres?.length||s.genres.includes(f.genre))&&(!f.era||!s.eras?.length||s.eras.includes(f.era)));
 };
-function filters(){
+function rawFilters(){
   return {genre:$('genre').value===ALL?'':$('genre').value,era:$('era').value===ALL?'':$('era').value,author:$('author').value.trim(),theme:$('theme').value.trim(),meter:$('meter').value.trim()};
+}
+function filters(){
+  return F.effectiveFilters(rawFilters());
+}
+function syncMeterVisibility(){
+  $('meterLabel').hidden=!F.meterApplies($('genre').value);
 }
 const includes=(f,w)=>(!f.genre||w.genres?.includes(f.genre))&&(!f.era||f.era===w.era)&&matches(f.author,w.author)&&matches(f.theme,w.themes?.join('、'))&&matches(f.meter,w.meter);
 function datURL(s){const u=new URL(s.path,root);if(u.origin!==root.origin||!u.pathname.startsWith(new URL('./data/',root).pathname))throw Error('题库索引的分块路径无效');u.searchParams.set('v',manifest.version);return u;}
@@ -85,13 +98,31 @@ async function change(fn){
   catch(e){say(e?.message||String(e));$('save').textContent='未确认写入，请检查档案后重试'}
   finally{busy=false;renderDuel()}
 }
+function renderVerseInto($target,work,fallbackText){
+  $target.replaceChildren();
+  $target.classList.remove('is-regular','is-ci','is-prose');
+  const body=el('div',undefined,'verse-body');
+  if(!work?.text){
+    $target.classList.add('is-prose');
+    body.append(el('p',fallbackText,'verse-line'));
+    $target.append(body);
+    return;
+  }
+  const formatted=F.formatVerse(work);
+  $target.classList.add('is-'+formatted.mode);
+  for(const line of formatted.lines){
+    body.append(el('p',line.text,line.coupletBreak?'verse-line couplet-gap':'verse-line'));
+  }
+  $target.append(body);
+}
 function renderDuel(){
   const p=active,c=current(p);$('duelEmpty').hidden=!!c;$('duelArea').hidden=!c;
-  $('duelMeta').textContent=p?p.name+' · '+count(p)+' 场记录 · '+p.candidateIds.length+' 首':'';
+  $('duelMeta').textContent=F.formatDuelMeta(p,count(p));
+  for(const key of ['showInfo','challenge','pause'])$(key).hidden=!c;
   if(!c)return;
   const a=BOOK.get(c.a),b=BOOK.get(c.b);
-  $('poemA').textContent=a?.text??'此作品的题库块尚未下载。';
-  $('poemB').textContent=b?.text??'此作品的题库块尚未下载。';
+  renderVerseInto($('poemA'),a,'此作品的题库块尚未下载。');
+  renderVerseInto($('poemB'),b,'此作品的题库块尚未下载。');
   $('poemA').scrollTop=$('poemB').scrollTop=0;
   for(const [label,w] of [['A',a],['B',b]]){$('info'+label).hidden=!exposed;$('info'+label).textContent=w?w.title+' · '+w.author+' · '+(w.era||'待核实'):'';}
   $('showInfo').textContent=exposed?'重新隐藏作品信息':'查看作品信息';
@@ -102,7 +133,7 @@ function renderDuel(){
   const target=$('lastPearl');target.replaceChildren();
   if(pendingPearl){
     target.append(el('span','上回遗珠：'+display(pendingPearl)+' '));
-    if(!p.candidateIds.includes(pendingPearl)){const button=el('button','加入当前候选池');button.onclick=async()=>{if(confirm('加入这 1 首作品并保留全部历史投票？'))await change(p=>E.expandPool(p,[pendingPearl],manifest.version));};target.append(button);}
+    if(!p.candidateIds.includes(pendingPearl)){const button=el('button','加入当前候选池','ghost sm');button.onclick=async()=>{if(confirm('加入这 1 首作品并保留全部历史投票？'))await change(p=>E.expandPool(p,[pendingPearl],manifest.version));};target.append(button);}
   }
 }
 const rowsFor=p=>[...E.replay(p).entries()].map(([id,s])=>({id,...s})).sort((a,b)=>Number(b.games>=3)-Number(a.games>=3)||Number(b.games>0)-Number(a.games>0)||b.elo-a.elo||b.games-a.games||a.id.localeCompare(b.id));
@@ -145,12 +176,19 @@ function renderRank(){
     $('insight').append(el('p',name+' · '+(sample?[...tally].sort((a,b)=>b[1]-a[1]).slice(0,4).map(([k,v])=>k+' '+v).join('、')+'（'+sample+' 场有标签的胜局）':'暂无足够的标签样本')));
   }
 }
+function updateSearchState(){
+  if(searching){$('searchState').textContent='正在检索题库…';return;}
+  if(searchError){$('searchState').textContent='检索失败：'+searchError;return;}
+  if(!searchRan){$('searchState').textContent='输入作者、题目或词牌后点击检索，或直接检索当前开擂范围。 · 已勾选 '+PICKED.size+' 首';return;}
+  if(!list.length){$('searchState').textContent='未找到匹配作品（可放宽开擂范围筛选） · 已勾选 '+PICKED.size+' 首';return;}
+  $('searchState').textContent='检索结果 '+list.length+' 首 · 已勾选 '+PICKED.size+' 首';
+}
 function renderWorks(){
-  $('searchState').textContent='检索结果 '+list.length+' 首 · 已勾选 '+PICKED.size+' 首';$('works').replaceChildren();
+  updateSearchState();$('works').replaceChildren();
   for(const w of list.slice(0,limit)){
     const d=el('details',undefined,'entry'), sum=el('summary',w.title+' · '+w.author+' · '+w.era);
     const label=el('label','纳入自定义候选池'), check=el('input');check.type='checkbox';check.checked=PICKED.has(w.id);
-    check.onchange=()=>{if(check.checked)PICKED.add(w.id);else PICKED.delete(w.id);$('searchState').textContent='检索结果 '+list.length+' 首 · 已勾选 '+PICKED.size+' 首'};
+    check.onchange=()=>{if(check.checked)PICKED.add(w.id);else PICKED.delete(w.id);updateSearchState()};
     label.prepend(check);const detail=el('p',BOOK.get(w.id)?.text??'正在打开正文…','fulltext');d.addEventListener('toggle',async()=>{if(d.open){await byIds([w.id]);detail.textContent=BOOK.get(w.id)?.text??'此题库块未下载。';}});d.append(sum,detail,el('p',[...w.genres,w.status].filter(Boolean).join(' · '),'muted'));
     const source=typeof w.source==='string'?w.source:w.source?.path??w.source?.name??w.source?.id;
     if(source)d.append(el('p','来源：'+source,'muted'));d.append(label);$('works').append(d);
@@ -161,8 +199,8 @@ async function listProfiles(){
   const profiles=await D.listProfiles(), region=$('profileList');region.replaceChildren();
   if(!profiles.length)region.append(el('p','本机暂无档案。','muted'));
   for(const p of profiles){
-    const row=el('div',undefined,'entry'), buttons=el('div',undefined,'row');row.append(el('strong',p.name),el('p',p.candidateIds.length+' 首 · '+count(p)+' 场记录','muted'));
-    const resume=el('button','继续评选'), del=el('button','删除档案');
+    const row=el('div',undefined,'entry'), buttons=el('div',undefined,'row');row.append(el('strong',p.name),el('p',F.formatProfileMeta(p,count(p)),'muted'));
+    const resume=el('button','继续评选','primary'), del=el('button','删除档案','danger');
     resume.onclick=()=>switchProfile(p).catch(fail);del.onclick=async()=>{if(!confirm('永久删除「'+p.name+'」？如需保留，请先导出备份。'))return;try{await D.deleteProfile(p.id,p.revision);if(active?.id===p.id)active=null;await listProfiles();}catch(e){fail(e)}};
     buttons.append(resume,del);row.append(buttons);region.append(row);
   }
@@ -186,7 +224,10 @@ function readShared(){
     if(Number.isSafeInteger(x.custom)&&x.custom>=2)$('customSize').value=x.custom;
     if(Number.isSafeInteger(x.seed))seed=x.seed>>>0;
     for(const id of idsOf(x.ids))PICKED.add(id);if(PICKED.size)$('selection').value='picked';
-    $('customLabel').hidden=$('size').value!=='custom';say('已载入分享设置，确认后可创建新的本地评选。');
+    $('customLabel').hidden=$('size').value!=='custom';
+    syncMeterVisibility();
+    $('moreFilters').open=F.hasAdvancedFilters(filters());
+    say('已载入分享设置，确认后可创建新的本地评选。');
   }catch{say('分享设置无法读取。')}
 }
 function formatBackup(p){const data=E.encodeBackup(p);download(data,'qijue-arena-backup.json','application/json')}
@@ -210,32 +251,43 @@ async function dumpRank(kind){
   else download('# '+title+'\n\n'+[header,header.map(()=> '---'),...values].map(r=>'| '+r.map(x=>String(x).replaceAll('|','\\|')).join(' | ')+' |').join('\n'),'千古诗擂-个人榜.md','text/markdown;charset=utf-8');
 }
 async function createProfile(){
-  if(!manifest)throw Error('题库尚未就绪。');const button=$('create');button.disabled=true;
+  if(!manifest)throw Error('题库尚未就绪。');
+  const button=$('create'), presetButtons=[...document.querySelectorAll('.preset-card')];
+  button.disabled=true;presetButtons.forEach(b=>b.disabled=true);
   try {
     const f=filters(), picked=$('selection').value==='picked';
     let candidates;
     if(picked){const checked=await Promise.all([...PICKED].map(async id=>{try{return Number.isInteger((await bucketMap(bucket(id)))[id])?id:null;}catch{return null;}}));candidates=checked.filter(Boolean);}
     else{
       const howMany=validSize();
-      const tierIds=[...new Set(presets.flatMap(p=>p.ids??[]))].map(id=>({id}));
-      const prioritized=[];
       const allowed=new Set(scopes().map(s=>s.path));
-      const priorityMap=new Map();
-      if(Number.isFinite(howMany)&&tierIds.length){
-        const grouped=new Map();for(const x of seeded(tierIds)){
-          const b=bucket(x.id);if(!grouped.has(b))grouped.set(b,[]);grouped.get(b).push(x.id);
-        }
-        await Promise.allSettled([...grouped].map(async ([b,ids])=>{const map=await bucketMap(b);for(const id of ids)if(allowed.has(manifest.shards[map[id]]?.path))priorityMap.set(id,manifest.shards[map[id]]);}));
-        for(const id of seeded([...priorityMap.keys()])){
+      const prioritized=[];
+      const seen=new Set();
+      if(Number.isFinite(howMany)&&presets.length){
+        for(const layer of presets){
           if(prioritized.length>=howMany)break;
-          const meta=(await metadata(priorityMap.get(id))).find(w=>w.id===id);
-          if(meta&&includes(f,meta))prioritized.push(id);
+          const ids=(layer?.ids??[]).filter(id=>id&&!seen.has(id));
+          if(!ids.length)continue;
+          const grouped=new Map();
+          for(const id of ids){const b=bucket(id);if(!grouped.has(b))grouped.set(b,[]);grouped.get(b).push(id);}
+          const layerMap=new Map();
+          await Promise.allSettled([...grouped].map(async ([b,bids])=>{
+            const map=await bucketMap(b);
+            for(const id of bids)if(allowed.has(manifest.shards[map[id]]?.path))layerMap.set(id,manifest.shards[map[id]]);
+          }));
+          for(const id of seeded([...layerMap.keys()])){
+            if(prioritized.length>=howMany)break;
+            if(seen.has(id))continue;
+            const meta=(await metadata(layerMap.get(id))).find(w=>w.id===id);
+            if(meta&&includes(f,meta)){seen.add(id);prioritized.push(id);}
+          }
         }
       }
       candidates=prioritized.slice();
       if(candidates.length<howMany){
         const remaining=howMany-candidates.length, pool=await getMeta(seeded(scopes()),f,remaining===Infinity?Infinity:remaining+candidates.length);
-        candidates=[...new Set([...candidates,...seeded(pool).map(w=>w.id)])].slice(0,howMany);
+        const fallback=seeded(pool).map(w=>w.id).filter(id=>!seen.has(id));
+        candidates=F.selectTieredCandidates([candidates],fallback,howMany,xs=>xs);
       }
     }
     if(candidates.length<2)throw Error('当前范围少于 2 首，换个筛选条件或再勾选一首。');
@@ -243,11 +295,21 @@ async function createProfile(){
     p=await D.saveProfile(makePair(p));await switchProfile(p);
     if(!picked&&Number.isFinite(validSize())&&candidates.length<validSize())say('这个范围不足 '+validSize()+' 首，已按实际 '+candidates.length+' 首创建。');
     else say();
-  }finally{button.disabled=false}
+  }finally{button.disabled=false;presetButtons.forEach(b=>b.disabled=false);}
+}
+async function launchPreset(key){
+  const spec=QUICK_PRESETS[key];if(!spec||!manifest)return;
+  $('genre').value=spec.genre;$('era').value=spec.era;$('size').value=spec.size;
+  $('selection').value='pool';$('author').value='';$('theme').value='';$('meter').value='';
+  $('profileName').value=spec.name;$('customLabel').hidden=true;
+  syncMeterVisibility();
+  await createProfile();
 }
 function wire(){
   for(const b of document.querySelectorAll('nav button'))b.onclick=()=>showPage(b.dataset.page);
+  for(const b of document.querySelectorAll('.preset-card'))b.addEventListener('click',()=>Promise.resolve().then(()=>launchPreset(b.dataset.preset)).catch(fail));
   bind('create',createProfile);bind('shareSettings',()=>copy(sharedUrl()));bind('shareHome',()=>copy(root.href));
+  $('genre').onchange=syncMeterVisibility;
   $('size').onchange=()=>{$('customLabel').hidden=$('size').value!=='custom'};
   for(const [name,o] of [['aWin','a'],['bWin','b'],['draw','draw'],['skip','skip']])bind(name,async()=>{
     const p=active;if(!p||busy)return;const c=current(p);if(c?.challenge){pendingPearl=[c.a,c.b].find(x=>!p.candidateIds.includes(x))??null;}
@@ -262,7 +324,29 @@ function wire(){
     const a=outside[Math.floor(Math.random()*outside.length)].id,b=active.candidateIds[Math.floor(Math.random()*active.candidateIds.length)];
     await change(p=>E.setPair(p,Math.random()<.5?[a,b]:[b,a],{challenge:true}));
   });
-  bind('searchGo',async()=>{const q=$('search').value.trim(),f=filters();list=(await getMeta(scopes(),f)).filter(w=>!q||[w.title,w.author,w.meter].some(x=>matches(q,x)));limit=24;renderWorks()});
+  bind('searchGo',async()=>{
+    if(!manifest)throw Error('题库尚未就绪。');
+    const seq=++searchSeq, q=$('search').value.trim(), f=filters();
+    searching=true;searchError='';searchRan=true;
+    $('searchGo').disabled=true;$('works').setAttribute('aria-busy','true');
+    updateSearchState();
+    try{
+      const rows=(await getMeta(scopes(),f)).filter(w=>!q||[w.title,w.author,w.meter].some(x=>matches(q,x)));
+      if(seq!==searchSeq)return;
+      list=rows;limit=24;searching=false;renderWorks();
+    }catch(e){
+      if(seq!==searchSeq)return;
+      searching=false;
+      searchError=navigator.onLine?(e?.message||'请稍后重试'):'当前离线，且该范围索引尚未下载';
+      updateSearchState();
+    }finally{
+      if(seq===searchSeq){
+        searching=false;
+        $('searchGo').disabled=false;
+        $('works').setAttribute('aria-busy','false');
+      }
+    }
+  });
   $('search').onkeydown=e=>{if(e.key==='Enter')$('searchGo').click()};
   bind('moreWorks',()=>{limit+=24;renderWorks()});bind('usePicked',()=>{$('selection').value='picked';showPage('setup')});
   bind('expand',async()=>{
@@ -322,13 +406,16 @@ async function init(){
   const rf=await fetch('./data/presets.json').catch(()=>null);if(rf?.ok){const p=await rf.json();presets=Array.isArray(p)?p:(p.strata||p.tiers||p.presets||[]);}
   const legacy=await fetch('./data/legacy-map.json').catch(()=>null);if(legacy?.ok)legacyMap=(await legacy.json()).items||[];
   opts($('genre'),[ALL,...known(genreList,manifest.shards.flatMap(s=>s.genres||[]))]);opts($('era'),[ALL,...known(eraList,manifest.shards.flatMap(s=>s.eras||[]))]);
+  syncMeterVisibility();
   $('catalogLine').textContent='已开放 '+manifest.total+' 首 · 题库 '+manifest.version;
   const stat=$('stats');stat.replaceChildren(el('span','实际收录 '+manifest.total+' 首，'+manifest.shards.length+' 个按需加载的数据块。'));
   for(const [label,o] of [['朝代',manifest.stats?.byEra??manifest.stats?.eras],['体裁',manifest.stats?.byGenre??manifest.stats?.genres]]){
     if(o&&!Array.isArray(o)&&typeof o==='object')stat.append(el('br'),el('span',label+'：'+Object.entries(o).map(([k,v])=>k+' '+v).join('、')));
   }
-  $('presetStatus').textContent='预设榜证据不足时只显示候选分层或来源记录，不公布精确文学名次；预设不参与个人 Elo。';
-  for(const p of presets.slice(0,20))if(p?.label||p?.description)$('presetList').append(el('p',[p.label,p.description].filter(Boolean).join('：')));
+  $('presetStatus').textContent='候选池按「传天下 → 镇国 → 鸣州 → 出县」四档优先抽取（以传世度为第一优先、兼顾文学性）；同层内随机抽选，入池后一律同分 1500 起步，不参与个人 Elo。';
+  $('presetList').replaceChildren();
+  for(const p of presets.slice(0,20))if(p?.label||p?.description)$('presetList').append(el('p',[p.label+(p.ids?.length?'（'+p.ids.length+' 首）':''),p.description].filter(Boolean).join('：')));
+  $('presetList').append(el('p','出县（第四优先）：全库其余全部作品，在耗尽前三档后自动随机补齐。'));
   $('create').disabled=false;readShared();addEventListener('hashchange',()=>{if(location.hash.startsWith('#arena=')){PICKED.clear();$('selection').value='pool';readShared();showPage('setup');}});await listProfiles();
 }
 init().catch(e=>{fail(e);$('catalogLine').textContent='题库或本地档案未完全就绪。'});
